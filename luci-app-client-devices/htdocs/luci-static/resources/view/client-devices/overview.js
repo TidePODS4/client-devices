@@ -104,6 +104,13 @@ const CSS = `
 }
 `;
 
+// LuCI's E()/dom.content() put a bare string child into innerHTML and do not
+// flatten nested arrays. Device data (hostnames, vendors ...) comes from the
+// network, so it must only ever be inserted as text nodes.
+function T(v) {
+	return document.createTextNode((v == null) ? '' : String(v));
+}
+
 function loadPrefs() {
 	try {
 		return JSON.parse(window.localStorage.getItem(PREFS_KEY)) || {};
@@ -398,7 +405,7 @@ return view.extend({
 				this.syncToolbar();
 				this.update();
 			}
-		}, [ E('span', { 'class': 'cd-num' }, String(num)), E('span', { 'class': 'cd-lbl' }, label) ]));
+		}, [ E('span', { 'class': 'cd-num' }, [ String(num) ]), E('span', { 'class': 'cd-lbl' }, [ label ]) ]));
 	},
 
 	renderHead() {
@@ -429,8 +436,8 @@ return view.extend({
 					this.persist();
 					this.update();
 				}
-			}, [ title, active ? E('span', { 'class': 'cd-arrow' }, this.prefs.sortDir > 0 ? '▲' : '▼') : '' ]);
-		}).concat([ E('th', { 'class': 'th cbi-section-actions' }, '') ]));
+			}, [ title, active ? E('span', { 'class': 'cd-arrow' }, [ this.prefs.sortDir > 0 ? '▲' : '▼' ]) : '' ]);
+		}).concat([ E('th', { 'class': 'th cbi-section-actions' }) ]));
 	},
 
 	renderRow(d) {
@@ -438,20 +445,27 @@ return view.extend({
 		const w = d.wifi;
 
 		const nameCell = [
-			d.name ? E('span', { 'class': 'cd-name' }, d.name) : E('span', { 'class': 'cd-name cd-unknown' }, d.mac ? _('Unknown device') : _('Unresolved neighbour')),
-			(d.alias && d.hostname && d.alias != d.hostname) ? E('span', { 'class': 'cd-sub' }, d.hostname) : '',
+			d.name ? E('span', { 'class': 'cd-name' }, [ T(d.name) ]) : E('span', { 'class': 'cd-name cd-unknown' }, [ d.mac ? _('Unknown device') : _('Unresolved neighbour') ]),
+			(d.alias && d.hostname && d.alias != d.hostname) ? E('span', { 'class': 'cd-sub' }, [ T(d.hostname) ]) : '',
 			d.random ? E('span', { 'class': 'cd-sub' }, E('span', { 'class': 'cd-badge cd-rand', 'title': _('Locally administered (randomised / private) MAC address') }, _('Private MAC')))
-			         : (vendor ? E('span', { 'class': 'cd-sub' }, vendor) : '')
+			         : (vendor ? E('span', { 'class': 'cd-sub' }, [ T(vendor) ]) : '')
 		];
 
-		const ipCell = [
-			d.ipv4.length ? d.ipv4.map((ip, i) => E('span', { 'class': i ? 'cd-sub cd-mono' : 'cd-mono' }, ip)) : (d.ipv6.length && !this.prefs.ipv6 ? E('span', { 'class': 'cd-mono' }, d.ipv6[0]) : '—'),
-			this.prefs.ipv6 ? d.ipv6.map(ip => E('span', { 'class': 'cd-sub cd-mono' }, ip)) : ''
-		];
+		const ipCell = [];
+
+		d.ipv4.forEach((ip, i) => ipCell.push(E('span', { 'class': i ? 'cd-sub cd-mono' : 'cd-mono' }, [ T(ip) ])));
+
+		if (this.prefs.ipv6)
+			d.ipv6.forEach(ip => ipCell.push(E('span', { 'class': 'cd-sub cd-mono' }, [ T(ip) ])));
+		else if (!d.ipv4.length && d.ipv6.length)
+			ipCell.push(E('span', { 'class': 'cd-mono' }, [ T(d.ipv6[0]) ]));
+
+		if (!ipCell.length)
+			ipCell.push(T('—'));
 
 		const netCell = [
-			d.iface ? E('span', { 'class': 'cd-badge' + (d.upstream ? ' cd-wan' : ''), 'title': d.upstream ? _('Upstream (WAN) side') : _('Network interface') }, d.iface) : '',
-			E('span', { 'class': 'cd-sub' }, d.dev || '—')
+			d.iface ? E('span', { 'class': 'cd-badge' + (d.upstream ? ' cd-wan' : ''), 'title': d.upstream ? _('Upstream (WAN) side') : _('Network interface') }, [ T(d.iface) ]) : '',
+			E('span', { 'class': 'cd-sub' }, [ T(d.dev || '—') ])
 		];
 
 		let connCell;
@@ -461,28 +475,28 @@ return view.extend({
 
 			connCell = [
 				E('span', { 'style': 'white-space:nowrap' }, [ signalBars(w.signal), _('Wi-Fi'), ' ', BANDS[w.band] ? E('span', { 'class': 'cd-badge' }, BANDS[w.band]) : '' ]),
-				E('span', { 'class': 'cd-sub' }, [ w.ssid || w.dev, w.signal != null ? ' · %d dBm'.format(w.signal) : '' ].join('')),
-				E('span', { 'class': 'cd-sub' }, [
+				E('span', { 'class': 'cd-sub' }, [ T([ w.ssid || w.dev, w.signal != null ? ' · %d dBm'.format(w.signal) : '' ].join('')) ]),
+				E('span', { 'class': 'cd-sub' }, [ T([
 					(rx || tx) ? '↓' + (rx || '?') + ' ↑' + (tx || '?') + ' ' + _('Mbit/s') : '',
 					(rx || tx) && w.connected != null ? ' · ' : '',
 					w.connected != null ? fmtDuration(w.connected) : ''
-				].join(''))
+				].join('')) ])
 			];
 		}
 		else if (d.conn == 'wired') {
-			connCell = [ _('Wired'), d.port ? E('span', { 'class': 'cd-sub' }, d.port) : '' ];
+			connCell = [ _('Wired'), d.port ? E('span', { 'class': 'cd-sub' }, [ T(d.port) ]) : '' ];
 		}
 		else if (d.conn == 'wifi') {
-			connCell = _('Wi-Fi');
+			connCell = [ _('Wi-Fi') ];
 		}
 		else {
-			connCell = '—';
+			connCell = [ '—' ];
 		}
 
 		let lease = '';
 
 		if (d.lease_expires != null && (d.method == 'dhcp' || d.method == 'static-lease'))
-			lease = E('span', { 'class': 'cd-sub' }, d.lease_expires < 0 ? _('lease: infinite') : (d.lease_expires > 0 ? _('lease: %s').format(fmtDuration(d.lease_expires)) : _('lease expired')));
+			lease = E('span', { 'class': 'cd-sub' }, [ d.lease_expires < 0 ? _('lease: infinite') : (d.lease_expires > 0 ? _('lease: %s').format(fmtDuration(d.lease_expires)) : _('lease expired')) ]);
 
 		return E('tr', {
 			'class': 'tr cd-row' + (this.isPresent(d) ? '' : ' cd-dim'),
@@ -494,7 +508,7 @@ return view.extend({
 			E('td', { 'class': 'td cd-status cd-c-status', 'data-title': _('Status') }, [ E('span', { 'class': 'cd-dot ' + d.state }), stateLabel(d.state) ]),
 			E('td', { 'class': 'td cd-c-name', 'data-title': _('Device') }, nameCell),
 			E('td', { 'class': 'td cd-c-ip', 'data-title': _('IP address') }, ipCell),
-			E('td', { 'class': 'td cd-mono cd-c-mac', 'data-title': _('MAC address') }, d.mac || '—'),
+			E('td', { 'class': 'td cd-mono cd-c-mac', 'data-title': _('MAC address') }, [ T(d.mac || '—') ]),
 			E('td', { 'class': 'td cd-c-net', 'data-title': _('Network') }, netCell),
 			E('td', { 'class': 'td cd-c-conn', 'data-title': _('Connection') }, connCell),
 			E('td', { 'class': 'td cd-c-addr', 'data-title': _('Address') }, [ methodLabel(d.method), lease ]),
@@ -502,7 +516,7 @@ return view.extend({
 				'class': 'btn cbi-button cd-edit',
 				'title': _('Rename'),
 				'click': ev => { ev.stopPropagation(); this.showDetails(d, true); }
-			}, '✎') : '')
+			}, [ '✎' ]) : '')
 		]);
 	},
 
@@ -511,7 +525,7 @@ return view.extend({
 
 		if (!list.length)
 			return [ E('tr', { 'class': 'tr' }, E('td', { 'class': 'td cd-empty', 'colspan': 8 },
-				(this.data.devices || []).length ? _('No devices match the current filter.') : _('No devices found.'))) ];
+				[ (this.data.devices || []).length ? _('No devices match the current filter.') : _('No devices found.') ])) ];
 
 		return list.map(d => this.renderRow(d));
 	},
@@ -521,9 +535,9 @@ return view.extend({
 		const t = this.data.generated ? new Date(this.data.generated * 1000) : new Date();
 
 		return [
-			E('span', {}, _('Showing %d of %d').format(shown, total)),
-			E('span', {}, _('Updated %s').format(t.toLocaleTimeString())),
-			this.data.hostname ? E('span', {}, this.data.hostname) : ''
+			E('span', {}, [ _('Showing %d of %d').format(shown, total) ]),
+			E('span', {}, [ _('Updated %s').format(t.toLocaleTimeString()) ]),
+			this.data.hostname ? E('span', {}, [ T(this.data.hostname) ]) : ''
 		];
 	},
 
@@ -554,7 +568,7 @@ return view.extend({
 
 		sel.dataset.sig = sig;
 		dom.content(sel, [ E('option', { 'value': '' }, _('All networks')) ].concat(
-			ifaces.map(i => E('option', { 'value': i, 'selected': i == cur ? '' : null }, i))));
+			ifaces.map(i => E('option', { 'value': i, 'selected': i == cur ? '' : null }, [ T(i) ]))));
 	},
 
 	syncToolbar() {
@@ -566,14 +580,19 @@ return view.extend({
 	showDetails(d, focusAlias) {
 		const w = d.wifi, vendor = this.vendorOf(d);
 		const rows = [];
-		const add = (k, v) => { if (v != null && v !== '' && !(Array.isArray(v) && !v.length)) rows.push(E('dt', {}, k), E('dd', {}, v)); };
+		const add = (k, v) => {
+			if (v == null || v === '' || (Array.isArray(v) && !v.length))
+				return;
+
+			rows.push(E('dt', {}, [ k ]), E('dd', {}, Array.isArray(v) ? v.map(x => (typeof x == 'string') ? T(x) : x) : [ (typeof v == 'string') ? T(v) : v ]));
+		};
 
 		add(_('Status'), [ E('span', { 'class': 'cd-dot ' + d.state }), stateLabel(d.state), d.neigh && d.neigh != 'NONE' ? ' (' + d.neigh + ')' : '' ]);
 		add(_('Hostname'), d.hostname);
 		add(_('Vendor'), d.random ? _('Private (randomised) MAC address') : vendor);
-		add(_('MAC address'), d.mac ? E('span', { 'class': 'cd-mono' }, d.mac) : null);
-		add(_('IPv4'), d.ipv4.map(ip => E('div', { 'class': 'cd-mono' }, ip)));
-		add(_('IPv6'), d.ipv6.map(ip => E('div', { 'class': 'cd-mono' }, ip)));
+		add(_('MAC address'), d.mac ? E('span', { 'class': 'cd-mono' }, [ T(d.mac) ]) : null);
+		add(_('IPv4'), d.ipv4.map(ip => E('div', { 'class': 'cd-mono' }, [ T(ip) ])));
+		add(_('IPv6'), d.ipv6.map(ip => E('div', { 'class': 'cd-mono' }, [ T(ip) ])));
 		add(_('Network'), d.iface ? d.iface + (d.upstream ? ' (' + _('upstream / WAN') + ')' : '') : null);
 		add(_('Device / port'), [ d.dev, d.port && d.port != d.dev ? ' → ' + d.port : '' ].join('') || null);
 		add(_('Connection'), w ? _('Wi-Fi') : (d.conn == 'wired' ? _('Wired') : (d.conn == 'wifi' ? _('Wi-Fi') : null)));
@@ -612,23 +631,24 @@ return view.extend({
 				ui.hideModal();
 				return this.refresh();
 			}).catch(err => {
-				ui.addNotification(null, E('p', {}, _('Could not save the name: %s').format(err.message)), 'danger');
+				ui.addNotification(null, E('p', {}, [ T(_('Could not save the name: %s').format(err.message)) ]), 'danger');
 			});
 		};
 
 		input.addEventListener('keydown', ev => { if (ev.key == 'Enter') save(input.value.trim()); });
 
-		ui.showModal(d.name || d.mac || d.ipv4[0] || d.ipv6[0] || _('Device'), [
+		ui.showModal(null, [
+			E('h4', {}, [ T(d.name || d.mac || d.ipv4[0] || d.ipv6[0] || _('Device')) ]),
 			E('dl', { 'class': 'cd-details' }, rows),
 			d.mac ? E('div', { 'class': 'cbi-section' }, [
-				E('label', { 'style': 'display:block;margin-bottom:.35em' }, _('Friendly name (stored on the router, shown instead of the hostname)')),
+				E('label', { 'style': 'display:block;margin-bottom:.35em' }, [ _('Friendly name (stored on the router, shown instead of the hostname)') ]),
 				E('div', { 'class': 'cd-alias' }, [
 					input,
-					E('button', { 'class': 'btn cbi-button cbi-button-save', 'click': ui.createHandlerFn(this, () => save(input.value.trim())) }, _('Save')),
-					d.alias ? E('button', { 'class': 'btn cbi-button cbi-button-remove', 'click': ui.createHandlerFn(this, () => save('')) }, _('Remove')) : ''
+					E('button', { 'class': 'btn cbi-button cbi-button-save', 'click': ui.createHandlerFn(this, () => save(input.value.trim())) }, [ _('Save') ]),
+					d.alias ? E('button', { 'class': 'btn cbi-button cbi-button-remove', 'click': ui.createHandlerFn(this, () => save('')) }, [ _('Remove') ]) : ''
 				])
 			]) : '',
-			E('div', { 'class': 'right' }, E('button', { 'class': 'btn', 'click': ui.hideModal }, _('Close')))
+			E('div', { 'class': 'right' }, [ E('button', { 'class': 'btn', 'click': ui.hideModal }, [ _('Close') ]) ])
 		], 'cd-modal');
 
 		if (focusAlias)

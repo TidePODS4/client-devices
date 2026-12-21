@@ -46,7 +46,7 @@ function nud_name(state) {
 	return 'NONE';
 }
 
-export function norm_mac(s) {
+function norm_mac(s) {
 	if (type(s) != 'string')
 		return null;
 
@@ -62,7 +62,7 @@ export function norm_mac(s) {
 }
 
 // "aa:bb:cc:dd:ee:ff", "AABBCC", "aa-bb-cc" ... -> "AA:BB:CC"
-export function to_oui(s) {
+function to_oui(s) {
 	if (type(s) != 'string')
 		return null;
 
@@ -75,7 +75,7 @@ export function to_oui(s) {
 }
 
 // Locally administered bit set -> randomised / private MAC address
-export function is_random(mac) {
+function is_random(mac) {
 	return mac ? ((hex(substr(mac, 0, 2)) & 0x02) != 0) : false;
 }
 
@@ -157,7 +157,7 @@ function band_of(radio) {
 	return (ch > 0 && ch <= 14) ? '2g' : ((ch > 14) ? '5g' : null);
 }
 
-export function settings(c) {
+function settings(c) {
 	c = c ?? cursor();
 
 	const s = c.get_all(CONFIG, 'settings') ?? {};
@@ -513,7 +513,7 @@ function read_aliases(c) {
 
 /* ----------------------------------------------------------- vendor cache */
 
-export function load_vendor_cache(path) {
+function load_vendor_cache(path) {
 	const map = {};
 
 	for (let f in [ LEGACY_CACHE, path ?? DEFAULT_CACHE ]) {
@@ -580,7 +580,7 @@ function fetch_vendor(oui, cfg) {
 
 // Resolve vendors for the given MACs/OUIs. Synchronous: never call it from
 // rpcd, use start_vendor_lookup() there instead.
-export function lookup_vendors(list, opts) {
+function lookup_vendors(list, opts) {
 	opts = opts ?? {};
 
 	const cfg = settings();
@@ -627,7 +627,7 @@ export function lookup_vendors(list, opts) {
 	return { vendors: result, pending: length(todo) - done };
 }
 
-export function lookup_lock(acquire) {
+function lookup_lock(acquire) {
 	if (acquire) {
 		const f = open(LOOKUP_LOCK, 'w');
 
@@ -643,7 +643,7 @@ export function lookup_lock(acquire) {
 
 // Non-blocking variant for rpcd: answers from the cache and resolves the
 // rest in a detached `list-clients --resolve-vendors` process.
-export function start_vendor_lookup(list) {
+function start_vendor_lookup(list) {
 	const cfg = settings();
 	const cache = load_vendor_cache(cfg.vendor_cache);
 	const todo = [], result = {};
@@ -684,7 +684,7 @@ export function start_vendor_lookup(list) {
 
 /* ------------------------------------------------------------------ alias */
 
-export function set_alias(mac, name) {
+function set_alias(mac, name) {
 	mac = norm_mac(mac);
 
 	if (!mac)
@@ -744,7 +744,7 @@ function new_device(mac) {
 	};
 }
 
-export function collect(opts) {
+function collect(opts) {
 	opts = opts ?? {};
 
 	const now = time();
@@ -910,3 +910,5 @@ export function collect(opts) {
 		devices: list
 	};
 }
+
+export { norm_mac, to_oui, is_random, settings, load_vendor_cache, lookup_vendors, lookup_lock, start_vendor_lookup, set_alias, collect };
