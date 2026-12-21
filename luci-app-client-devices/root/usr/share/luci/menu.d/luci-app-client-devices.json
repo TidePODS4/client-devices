@@ -1,0 +1,13 @@
+{
+	"admin/status/client-devices": {
+		"title": "Client Devices",
+		"order": 15,
+		"action": {
+			"type": "view",
+			"path": "client-devices/overview"
+		},
+		"depends": {
+			"acl": [ "luci-app-client-devices" ]
+		}
+	}
+}

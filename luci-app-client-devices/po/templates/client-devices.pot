@@ -1,0 +1,261 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "%dd %dh"
+msgstr ""
+
+msgid "%dh %dm"
+msgstr ""
+
+msgid "%dm %ds"
+msgstr ""
+
+msgid "%ds"
+msgstr ""
+
+msgid "Address"
+msgstr ""
+
+msgid "Address assignment"
+msgstr ""
+
+msgid "All devices the router can see — wired and wireless, with DHCP or static addresses. Click a row for details or to give a device a friendly name."
+msgstr ""
+
+msgid "All networks"
+msgstr ""
+
+msgid "Any connection"
+msgstr ""
+
+msgid "Auto refresh"
+msgstr ""
+
+msgid "Auto refresh: off"
+msgstr ""
+
+msgid "Band / channel"
+msgstr ""
+
+msgid "Client Devices"
+msgstr ""
+
+msgid "Close"
+msgstr ""
+
+msgid "Connected"
+msgstr ""
+
+msgid "Connected (online + idle)"
+msgstr ""
+
+msgid "Connected for"
+msgstr ""
+
+msgid "Connection"
+msgstr ""
+
+msgid "Could not load the device list:"
+msgstr ""
+
+msgid "Could not save the name: %s"
+msgstr ""
+
+msgid "DHCP"
+msgstr ""
+
+msgid "Device"
+msgstr ""
+
+msgid "Device / port"
+msgstr ""
+
+msgid "Every %d s"
+msgstr ""
+
+msgid "Everything"
+msgstr ""
+
+msgid "Friendly name"
+msgstr ""
+
+msgid "Friendly name (stored on the router, shown instead of the hostname)"
+msgstr ""
+
+msgid "Grant access to the Client Devices overview"
+msgstr ""
+
+msgid "Hostname"
+msgstr ""
+
+msgid "IP address"
+msgstr ""
+
+msgid "IPv4"
+msgstr ""
+
+msgid "IPv6"
+msgstr ""
+
+msgid "IPv6 router"
+msgstr ""
+
+msgid "Idle"
+msgstr ""
+
+msgid "Inactive for"
+msgstr ""
+
+msgid "Known, offline"
+msgstr ""
+
+msgid "Lease time left"
+msgstr ""
+
+msgid "Locally administered (randomised / private) MAC address"
+msgstr ""
+
+msgid "MAC address"
+msgstr ""
+
+msgid "Make sure the \"client-devices\" package is installed and rpcd was restarted (/etc/init.d/rpcd restart)."
+msgstr ""
+
+msgid "Mbit/s"
+msgstr ""
+
+msgid "Network"
+msgstr ""
+
+msgid "Network interface"
+msgstr ""
+
+msgid "No data"
+msgstr ""
+
+msgid "No devices found."
+msgstr ""
+
+msgid "No devices match the current filter."
+msgstr ""
+
+msgid "Offline"
+msgstr ""
+
+msgid "Online"
+msgstr ""
+
+msgid "Online now"
+msgstr ""
+
+msgid "Private (randomised) MAC address"
+msgstr ""
+
+msgid "Private MAC"
+msgstr ""
+
+msgid "Rate (RX / TX)"
+msgstr ""
+
+msgid "Refresh"
+msgstr ""
+
+msgid "Remove"
+msgstr ""
+
+msgid "Rename"
+msgstr ""
+
+msgid "Role"
+msgstr ""
+
+msgid "SSID"
+msgstr ""
+
+msgid "Save"
+msgstr ""
+
+msgid "Search: name, IP, MAC, vendor, SSID…"
+msgstr ""
+
+msgid "Show only these devices"
+msgstr ""
+
+msgid "Showing %d of %d"
+msgstr ""
+
+msgid "Signal"
+msgstr ""
+
+msgid "Signal: %d dBm"
+msgstr ""
+
+msgid "Sort"
+msgstr ""
+
+msgid "Static (ethers)"
+msgstr ""
+
+msgid "Static / unknown"
+msgstr ""
+
+msgid "Static lease"
+msgstr ""
+
+msgid "Status"
+msgstr ""
+
+msgid "Traffic (RX / TX)"
+msgstr ""
+
+msgid "Unknown"
+msgstr ""
+
+msgid "Unknown device"
+msgstr ""
+
+msgid "Unknown error"
+msgstr ""
+
+msgid "Unreachable"
+msgstr ""
+
+msgid "Unresolved neighbour"
+msgstr ""
+
+msgid "Updated %s"
+msgstr ""
+
+msgid "Upstream (WAN) side"
+msgstr ""
+
+msgid "Vendor"
+msgstr ""
+
+msgid "Wi-Fi"
+msgstr ""
+
+msgid "Wired"
+msgstr ""
+
+msgid "channel %s"
+msgstr ""
+
+msgid "connected %s"
+msgstr ""
+
+msgid "infinite"
+msgstr ""
+
+msgid "lease expired"
+msgstr ""
+
+msgid "lease: %s"
+msgstr ""
+
+msgid "lease: infinite"
+msgstr ""
+
+msgid "upstream / WAN"
+msgstr ""

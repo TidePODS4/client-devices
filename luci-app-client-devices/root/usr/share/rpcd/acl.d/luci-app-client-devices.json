@@ -1,0 +1,17 @@
+{
+	"luci-app-client-devices": {
+		"description": "Grant access to the Client Devices overview",
+		"read": {
+			"ubus": {
+				"client-devices": [ "list" ]
+			},
+			"uci": [ "client-devices" ]
+		},
+		"write": {
+			"ubus": {
+				"client-devices": [ "lookup_vendors", "set_alias" ]
+			},
+			"uci": [ "client-devices" ]
+		}
+	}
+}

@@ -1,0 +1,117 @@
+#!/usr/bin/ucode
+// SPDX-License-Identifier: MIT
+//
+// list-clients - show every client device known to the router,
+// whatever the connection type (wired, Wi-Fi, DHCP or static).
+
+'use strict';
+
+import { collect, lookup_vendors, lookup_lock, to_oui } from 'clientdevices';
+
+function usage(code) {
+	warn(
+		'Usage: list-clients [options]\n' +
+		'\n' +
+		'  -a, --all          also list known but absent devices and unresolved neighbours\n' +
+		'  -s, --state STATE  only devices in STATE: online, idle, failed or offline\n' +
+		'  -i, --iface NAME   only devices on network interface NAME (lan, guest, wan ...)\n' +
+		'  -6, --ipv6         print IPv6 addresses as well\n' +
+		'  -n, --no-lookup    do not query the online MAC vendor database\n' +
+		'  -j, --json         machine readable JSON output\n' +
+		'  -h, --help         this help\n'
+	);
+	exit(code);
+}
+
+const opt = { all: false, json: false, lookup: true, ipv6: false, state: null, iface: null };
+const args = ARGV ?? [];
+
+for (let i = 0; i < length(args); i++) {
+	const a = args[i];
+
+	if (a == '--resolve-vendors') {
+		// internal: spawned in the background by the rpcd plugin
+		lookup_lock(true);
+		lookup_vendors(slice(args, i + 1), { max: 32, budget: 90 });
+		lookup_lock(false);
+		exit(0);
+	}
+	else if (a == '-a' || a == '--all')       opt.all = true;
+	else if (a == '-j' || a == '--json')      opt.json = true;
+	else if (a == '-n' || a == '--no-lookup') opt.lookup = false;
+	else if (a == '-6' || a == '--ipv6')      opt.ipv6 = true;
+	else if (a == '-s' || a == '--state')     opt.state = lc(args[++i] ?? '');
+	else if (a == '-i' || a == '--iface')     opt.iface = args[++i];
+	else if (a == '-h' || a == '--help')      usage(0);
+	else {
+		warn(`Unknown option: ${a}\n\n`);
+		usage(1);
+	}
+}
+
+const data = collect({ all: opt.all || opt.state == 'offline' || opt.state == 'failed' });
+let list = data.devices;
+
+if (opt.state)
+	list = filter(list, (d) => d.state == opt.state);
+
+if (opt.iface)
+	list = filter(list, (d) => d.iface == opt.iface);
+
+// Resolve missing vendors (only the OUI is sent, results are cached)
+if (opt.lookup && data.vendor_lookup) {
+	const missing = map(filter(list, (d) => d.mac && !d.vendor && !d.random), (d) => d.mac);
+
+	if (length(missing)) {
+		const res = lookup_vendors(missing, { max: 8, budget: 6 });
+
+		for (let d in list)
+			if (d.mac && !d.vendor && length(res.vendors[to_oui(d.mac)]))
+				d.vendor = res.vendors[to_oui(d.mac)];
+	}
+}
+
+if (opt.json) {
+	data.devices = list;
+	printf('%.J\n', data);
+	exit(0);
+}
+
+const METHOD = { 'dhcp': 'DHCP', 'static-lease': 'DHCP/static', 'static': 'Static', 'unknown': 'Static/?' };
+const BAND = { '2g': '2.4G', '5g': '5G', '6g': '6G', '60g': '60G' };
+
+const fmt = '%-15s %-17s %-26.26s %-22.22s %-24.24s %-15.15s %-11s %s\n';
+
+printf(fmt, 'IP Addr', 'MAC Addr', 'Vendor (MAC)', 'Name', 'Iface / SSID (dev)', 'Link', 'Method', 'State');
+printf('%s\n', replace(sprintf('%144s', ''), / /g, '-'));
+
+for (let d in list) {
+	let where, link;
+
+	if (d.wifi) {
+		where = sprintf('%s (%s)', d.wifi.ssid ?? d.iface ?? '?', d.port);
+		link = sprintf('Wi-Fi %s%s', BAND[d.wifi.band] ?? '', (d.wifi.signal != null) ? sprintf(' %ddBm', d.wifi.signal) : '');
+	}
+	else {
+		where = sprintf('%s (%s)', d.iface ?? '-', d.port ?? d.dev ?? '-');
+		link = (d.conn == 'wired') ? 'Wired' : ((d.conn == 'wifi') ? 'Wi-Fi' : '-');
+	}
+
+	if (d.upstream)
+		link += ' (WAN)';
+
+	const state = (d.neigh != 'NONE') ? d.neigh : (d.wifi ? 'ASSOCIATED' : uc(d.state));
+
+	printf(fmt,
+		d.ipv4[0] ?? d.ipv6[0] ?? '-',
+		d.mac ?? '-',
+		d.random ? '*RAND*' : (d.vendor ?? '-'),
+		d.name ?? '-',
+		where, link,
+		METHOD[d.method] ?? '-',
+		state);
+
+	if (opt.ipv6)
+		for (let ip in (length(d.ipv4) ? d.ipv6 : slice(d.ipv6, 1)))
+			printf('  %s\n', ip);
+}

@@ -1,0 +1,263 @@
+msgid ""
+msgstr ""
+"Language: ru\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "%dd %dh"
+msgstr "%dд %dч"
+
+msgid "%dh %dm"
+msgstr "%dч %dм"
+
+msgid "%dm %ds"
+msgstr "%dм %dс"
+
+msgid "%ds"
+msgstr "%dс"
+
+msgid "Address"
+msgstr "Адрес"
+
+msgid "Address assignment"
+msgstr "Назначение адреса"
+
+msgid "All devices the router can see — wired and wireless, with DHCP or static addresses. Click a row for details or to give a device a friendly name."
+msgstr "Все устройства, которые видит роутер: проводные и беспроводные, с адресом по DHCP или статическим. Нажмите на строку, чтобы открыть подробности или задать устройству понятное имя."
+
+msgid "All networks"
+msgstr "Все сети"
+
+msgid "Any connection"
+msgstr "Любое подключение"
+
+msgid "Auto refresh"
+msgstr "Автообновление"
+
+msgid "Auto refresh: off"
+msgstr "Автообновление: выкл."
+
+msgid "Band / channel"
+msgstr "Диапазон / канал"
+
+msgid "Client Devices"
+msgstr "Клиентские устройства"
+
+msgid "Close"
+msgstr "Закрыть"
+
+msgid "Connected"
+msgstr "Подключено"
+
+msgid "Connected (online + idle)"
+msgstr "Подключённые (активные + неактивные)"
+
+msgid "Connected for"
+msgstr "Подключено"
+
+msgid "Connection"
+msgstr "Подключение"
+
+msgid "Could not load the device list:"
+msgstr "Не удалось загрузить список устройств:"
+
+msgid "Could not save the name: %s"
+msgstr "Не удалось сохранить имя: %s"
+
+msgid "DHCP"
+msgstr "DHCP"
+
+msgid "Device"
+msgstr "Устройство"
+
+msgid "Device / port"
+msgstr "Интерфейс / порт"
+
+msgid "Every %d s"
+msgstr "Каждые %d с"
+
+msgid "Everything"
+msgstr "Все записи"
+
+msgid "Friendly name"
+msgstr "Понятное имя"
+
+msgid "Friendly name (stored on the router, shown instead of the hostname)"
+msgstr "Понятное имя (хранится на роутере и показывается вместо имени хоста)"
+
+msgid "Grant access to the Client Devices overview"
+msgstr "Доступ к странице клиентских устройств"
+
+msgid "Hostname"
+msgstr "Имя хоста"
+
+msgid "IP address"
+msgstr "IP-адрес"
+
+msgid "IPv4"
+msgstr "IPv4"
+
+msgid "IPv6"
+msgstr "IPv6"
+
+msgid "IPv6 router"
+msgstr "IPv6-маршрутизатор"
+
+msgid "Idle"
+msgstr "Неактивно"
+
+msgid "Inactive for"
+msgstr "Без активности"
+
+msgid "Known, offline"
+msgstr "Известные, не в сети"
+
+msgid "Lease time left"
+msgstr "До конца аренды"
+
+msgid "Locally administered (randomised / private) MAC address"
+msgstr "Локально администрируемый (случайный / частный) MAC-адрес"
+
+msgid "MAC address"
+msgstr "MAC-адрес"
+
+msgid "Make sure the \"client-devices\" package is installed and rpcd was restarted (/etc/init.d/rpcd restart)."
+msgstr "Проверьте, что пакет «client-devices» установлен и rpcd перезапущен (/etc/init.d/rpcd restart)."
+
+msgid "Mbit/s"
+msgstr "Мбит/с"
+
+msgid "Network"
+msgstr "Сеть"
+
+msgid "Network interface"
+msgstr "Сетевой интерфейс"
+
+msgid "No data"
+msgstr "Нет данных"
+
+msgid "No devices found."
+msgstr "Устройства не найдены."
+
+msgid "No devices match the current filter."
+msgstr "Под текущий фильтр не подходит ни одно устройство."
+
+msgid "Offline"
+msgstr "Не в сети"
+
+msgid "Online"
+msgstr "В сети"
+
+msgid "Online now"
+msgstr "Активны сейчас"
+
+msgid "Private (randomised) MAC address"
+msgstr "Частный (случайный) MAC-адрес"
+
+msgid "Private MAC"
+msgstr "Частный MAC"
+
+msgid "Rate (RX / TX)"
+msgstr "Скорость (приём / передача)"
+
+msgid "Refresh"
+msgstr "Обновить"
+
+msgid "Remove"
+msgstr "Удалить"
+
+msgid "Rename"
+msgstr "Переименовать"
+
+msgid "Role"
+msgstr "Роль"
+
+msgid "SSID"
+msgstr "SSID"
+
+msgid "Save"
+msgstr "Сохранить"
+
+msgid "Search: name, IP, MAC, vendor, SSID…"
+msgstr "Поиск: имя, IP, MAC, производитель, SSID…"
+
+msgid "Show only these devices"
+msgstr "Показать только эти устройства"
+
+msgid "Showing %d of %d"
+msgstr "Показано %d из %d"
+
+msgid "Signal"
+msgstr "Сигнал"
+
+msgid "Signal: %d dBm"
+msgstr "Сигнал: %d дБм"
+
+msgid "Sort"
+msgstr "Сортировать"
+
+msgid "Static (ethers)"
+msgstr "Статический (ethers)"
+
+msgid "Static / unknown"
+msgstr "Статический / неизвестно"
+
+msgid "Static lease"
+msgstr "Статическая аренда"
+
+msgid "Status"
+msgstr "Состояние"
+
+msgid "Traffic (RX / TX)"
+msgstr "Трафик (приём / передача)"
+
+msgid "Unknown"
+msgstr "Неизвестно"
+
+msgid "Unknown device"
+msgstr "Неизвестное устройство"
+
+msgid "Unknown error"
+msgstr "Неизвестная ошибка"
+
+msgid "Unreachable"
+msgstr "Недоступно"
+
+msgid "Unresolved neighbour"
+msgstr "Неразрешённый сосед"
+
+msgid "Updated %s"
+msgstr "Обновлено в %s"
+
+msgid "Upstream (WAN) side"
+msgstr "Внешняя сторона (WAN)"
+
+msgid "Vendor"
+msgstr "Производитель"
+
+msgid "Wi-Fi"
+msgstr "Wi-Fi"
+
+msgid "Wired"
+msgstr "Проводное"
+
+msgid "channel %s"
+msgstr "канал %s"
+
+msgid "connected %s"
+msgstr "подключено %s"
+
+msgid "infinite"
+msgstr "бессрочно"
+
+msgid "lease expired"
+msgstr "аренда истекла"
+
+msgid "lease: %s"
+msgstr "аренда: %s"
+
+msgid "lease: infinite"
+msgstr "аренда: бессрочно"
+
+msgid "upstream / WAN"
+msgstr "внешняя сеть / WAN"
