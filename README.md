@@ -42,7 +42,7 @@
 
 ## Требования
 
-- **OpenWrt 25.12 или новее** (пакетный менеджер `apk`). На 24.10 с `opkg` тоже можно поставить — см. [способ В](#способ-в-собрать-локально-в-openwrt-sdk) или [способ Г](#способ-г-скопировать-файлы-по-ssh-без-сборки).
+- **OpenWrt 25.12** (пакеты `.apk`, менеджер `apk`) или **OpenWrt 24.10** (пакеты `.ipk`, менеджер `opkg`). Каждый релиз содержит пакеты для обеих версий.
 - Установленный LuCI.
 - Зависимости (`apk` поставит их сам): `ucode`, `ucode-mod-fs`, `ucode-mod-uci`, `ucode-mod-ubus`, `ucode-mod-rtnl`, `ucode-mod-nl80211`, `rpcd`, `rpcd-mod-ucode`, `luci-base`.
 
@@ -54,34 +54,60 @@
 
 ### Способ А. Готовые пакеты из Releases
 
-1. Откройте страницу [Releases](https://github.com/TidePODS4/client-devices/releases) и скачайте из последнего релиза три файла:
-   - `client-devices-*.apk` — бэкенд и команда `list-clients`;
-   - `luci-app-client-devices-*.apk` — страница в LuCI;
-   - `luci-i18n-client-devices-ru-*.apk` — русский перевод (по желанию).
+Какую версию OpenWrt вы используете, видно в LuCI на странице **Статус → Обзор** или по команде `cat /etc/openwrt_release`.
+
+**Какие пакеты нужны:**
+
+| Пакет | Что это | Нужен? |
+|---|---|---|
+| `client-devices` | сбор данных, команда `list-clients`, ubus-объект | всегда |
+| `luci-app-client-devices` | страница в LuCI | для веб-интерфейса |
+| `luci-i18n-client-devices-ru` | русский перевод страницы | для интерфейса на русском |
+
+Ставьте их **одной командой**: пакета `client-devices` нет в официальном репозитории OpenWrt, поэтому по отдельности менеджер пакетов не найдёт зависимость. Остальные зависимости он скачает сам.
+
+#### OpenWrt 25.12 — файлы `.apk`
+
+1. Скачайте из последнего [релиза](https://github.com/TidePODS4/client-devices/releases) три файла `.apk`.
 2. Скопируйте их на роутер (ключ `-O` нужен, потому что на OpenWrt обычно нет SFTP):
    ```sh
-   scp -O client-devices-*.apk luci-app-client-devices-*.apk luci-i18n-client-devices-ru-*.apk root@192.168.1.1:/tmp/
+   scp -O *client-devices*.apk root@192.168.1.1:/tmp/
    ```
-3. Установите на роутере:
+3. Установите:
    ```sh
    ssh root@192.168.1.1
    apk update
    apk add --allow-untrusted /tmp/client-devices-*.apk /tmp/luci-app-client-devices-*.apk /tmp/luci-i18n-client-devices-ru-*.apk
    ```
    `--allow-untrusted` обязателен: пакеты подписаны ключом сборочного SDK, а не ключом OpenWrt.
-4. Обновите страницу LuCI (Ctrl+F5) и откройте **Статус → Клиентские устройства**.
+
+#### OpenWrt 24.10 — файлы `.ipk`
+
+1. Скачайте из последнего [релиза](https://github.com/TidePODS4/client-devices/releases) три файла `.ipk`.
+2. Скопируйте их на роутер:
+   ```sh
+   scp -O *client-devices*.ipk root@192.168.1.1:/tmp/
+   ```
+3. Установите:
+   ```sh
+   ssh root@192.168.1.1
+   opkg update
+   opkg install /tmp/client-devices_*.ipk /tmp/luci-app-client-devices_*.ipk /tmp/luci-i18n-client-devices-ru_*.ipk
+   ```
+
+После установки обновите страницу LuCI (Ctrl+F5) и откройте **Статус → Клиентские устройства**.
 
 > Если в Releases пусто, значит релиз ещё не выпускался. Тогда скачайте последнюю сборку во вкладке
 > [Actions](https://github.com/TidePODS4/client-devices/actions): откройте последний успешный запуск
-> **Build apk packages**, внизу в разделе **Artifacts** будет архив `client-devices-apk` с теми же файлами.
-> Для скачивания нужно войти в GitHub.
+> **Build packages**, внизу в разделе **Artifacts** будут архивы `client-devices-apk-openwrt-25.12`
+> и `client-devices-ipk-openwrt-24.10`. Для скачивания нужно войти в GitHub.
 
 ### Способ Б. Собрать через GitHub Actions в своём форке
 
 1. Нажмите **Fork** вверху этой страницы.
 2. В форке откройте **Actions** и включите workflows, если GitHub попросит.
-3. Выберите **Build apk packages → Run workflow**.
-4. Через 5–15 минут скачайте артефакт `client-devices-apk` и установите пакеты, как в шагах 2–4 способа А.
+3. Выберите **Build packages → Run workflow**.
+4. Через 5–15 минут скачайте нужный артефакт (`client-devices-apk-openwrt-25.12` или `client-devices-ipk-openwrt-24.10`) и установите пакеты, как в способе А.
 
 ### Способ В. Собрать локально в OpenWrt SDK
 
@@ -110,13 +136,13 @@
    ```
 4. Найдите готовые пакеты:
    ```sh
-   find bin/packages -name '*client-devices*.apk'
+   find bin/packages -name '*client-devices*.apk' -o -name '*client-devices*.ipk'
    ```
    Если пакета `luci-i18n-client-devices-ru` нет, запустите `make menuconfig`, отметьте его в разделе **LuCI** и повторите сборку `luci-app-client-devices`.
-5. Установите, как в шагах 2–4 способа А.
+5. Установите, как в способе А.
 
-> **OpenWrt 24.10 (opkg):** те же шаги с SDK 24.10 дают `.ipk`. Устанавливаются они так:
-> `opkg update && opkg install /tmp/*.ipk`.
+> **OpenWrt 24.10:** выполните те же шаги с SDK из `releases/24.10.x/targets/x86/64/`
+> (файл `openwrt-sdk-*.tar.zst` или `.tar.xz`, распаковка `tar -xf`) — получатся `.ipk`.
 
 ### Способ Г. Скопировать файлы по SSH без сборки
 
@@ -199,10 +225,13 @@ uci commit client-devices
 
 ## Обновление и удаление
 
-Обновление (25.12):
+Обновление — скопируйте новые файлы в `/tmp` и выполните ту же команду, что и при установке:
 
 ```sh
+# 25.12
 apk add --allow-untrusted /tmp/client-devices-*.apk /tmp/luci-app-client-devices-*.apk /tmp/luci-i18n-client-devices-ru-*.apk
+# 24.10
+opkg install /tmp/client-devices_*.ipk /tmp/luci-app-client-devices_*.ipk /tmp/luci-i18n-client-devices-ru_*.ipk
 ```
 
 Удаление:
@@ -247,6 +276,8 @@ uclient-fetch -q -O - https://api.maclookup.app/v2/macs/F0F61C
 
 **`apk add` ругается на подпись.** Добавьте `--allow-untrusted` (см. способ А).
 
+**`opkg` пишет «cannot find dependency client-devices».** Устанавливайте все `.ipk` одной командой, как в способе А.
+
 ---
 
 ## Выпуск новой версии (для сопровождающего)
@@ -254,11 +285,13 @@ uclient-fetch -q -O - https://api.maclookup.app/v2/macs/F0F61C
 1. Увеличьте `PKG_VERSION` (или `PKG_RELEASE`) в `client-devices/Makefile` и `luci-app-client-devices/Makefile`.
 2. Сделайте коммит и поставьте тег:
    ```sh
-   git commit -am "Release 1.0.1"
-   git tag v1.0.1
-   git push origin main --tags
+   git commit -am "Release 1.1.1"
+   git tag -a v1.1.1 -m "client-devices 1.1.1"
+   git push && git push origin v1.1.1
    ```
-3. Workflow **Build apk packages** соберёт пакеты и сам создаст GitHub Release с `.apk`-файлами.
+3. Workflow **Build packages** соберёт пакеты для 25.12 (`.apk`) и 24.10 (`.ipk`) и сам создаст GitHub Release со всеми файлами.
+
+Версии SDK закреплены в `.github/workflows/build.yml` (`x86_64-25.12.7`, `x86_64-24.10.8`). Когда выйдут новые точечные версии, их можно поменять — список тегов: https://hub.docker.com/r/openwrt/sdk/tags. Для пакетов без бинарного кода это не обязательно.
 
 Каждый push в `main` и каждый pull request тоже собираются. Результат лежит в Artifacts соответствующего запуска.
 
@@ -279,7 +312,7 @@ luci-app-client-devices/             страница LuCI (пакет luci-app-
   root/usr/share/rpcd/acl.d/…        права доступа
   po/ru/client-devices.po            русский перевод
 scripts/install-to-router.sh         установка по SSH без сборки
-.github/workflows/build.yml          сборка .apk и выпуск релизов
+.github/workflows/build.yml          сборка .apk (25.12) и .ipk (24.10), выпуск релизов
 ```
 
 - Плагин работает внутри rpcd, а rpcd однопоточный. Поэтому плагин не обращается к объектам самого rpcd (`iwinfo`, `luci-rpc`): данные Wi-Fi берутся из nl80211, hostapd и netifd.

@@ -1,4 +1,4 @@
-name: Build apk packages
+name: Build packages
 
 on:
   push:
@@ -12,16 +12,29 @@ permissions:
 
 jobs:
   build:
+    name: OpenWrt ${{ matrix.release }} (${{ matrix.format }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The packages are architecture independent (PKGARCH all), so the
+          # x86_64 SDK builds packages that install on any router.
+          # Tags: https://hub.docker.com/r/openwrt/sdk/tags
+          - release: '25.12'
+            sdk: x86_64-25.12.7
+            format: apk
+          - release: '24.10'
+            sdk: x86_64-24.10.8
+            format: ipk
+
     steps:
       - uses: actions/checkout@v4
 
       - name: Build with the OpenWrt SDK
         uses: openwrt/gh-action-sdk@main
         env:
-          # The packages are architecture independent (PKGARCH all),
-          # so the x86_64 SDK builds packages that install on any router.
-          ARCH: x86_64
+          ARCH: ${{ matrix.sdk }}
           FEEDNAME: clientdevices
           PACKAGES: client-devices luci-app-client-devices
           V: s
@@ -29,19 +42,32 @@ jobs:
       - name: Collect packages
         run: |
           mkdir -p dist
-          find bin/packages -name '*client-devices*.apk' -exec cp {} dist/ \;
+          find bin/packages -name '*client-devices*.${{ matrix.format }}' -exec cp {} dist/ \;
           ls -l dist
           test -n "$(ls dist)"
 
       - name: Upload packages
         uses: actions/upload-artifact@v4
         with:
-          name: client-devices-apk
-          path: dist/*.apk
+          name: client-devices-${{ matrix.format }}-openwrt-${{ matrix.release }}
+          path: dist/*.${{ matrix.format }}
 
-      - name: Publish release
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
+  release:
+    name: Publish release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
         with:
-          files: dist/*.apk
+          path: dist
+          merge-multiple: true
+
+      - run: ls -l dist
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.apk
+            dist/*.ipk
           generate_release_notes: true
