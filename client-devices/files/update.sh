@@ -258,55 +258,6 @@ do_apply() {
 		exit 1
 	fi
 
-	while read -r url; do
-		name=${url##*/}
-
-		case "$name" in
-			client-devices[-_][0-9]*|luci-app-client-devices[-_][0-9]*|\
-			luci-i18n-client-devices-ru[-_][0-9]*|luci-i18n-client-devices-ru[-_]git-*) ;;
-			*) continue ;;
-		esac
-
-		case "$name" in
-			-*)
-				write_status "$cur" "$latest" 1 "$JOB" "bad asset name" "error"
-				rm -rf "$dir"
-				exit 1
-				;;
-			""|*[!A-Za-z0-9._+-]*)
-				write_status "$cur" "$latest" 1 "$JOB" "bad asset name" "error"
-				rm -rf "$dir"
-				exit 1
-				;;
-		esac
-
-		echo "downloading $name"
-		http_download "$url" "$dir/$name" || {
-			write_status "$cur" "$latest" 1 "$JOB" "download failed: $name" "error"
-			rm -rf "$dir"
-			exit 1
-		}
-	done < "$dir/urls.txt"
-
-	# the release must carry both packages; the i18n package is optional
-	have_core=0
-	have_luci=0
-
-	for f in "$dir"/*."$ext"; do
-		[ -e "$f" ] || continue
-
-		case "${f##*/}" in
-			client-devices[-_]* )          have_core=1 ;;
-			luci-app-client-devices[-_]* ) have_luci=1 ;;
-		esac
-	done
-
-	if [ $have_core -eq 0 ] || [ $have_luci -eq 0 ]; then
-		write_status "$cur" "$latest" 1 "$JOB" "incomplete release: client-devices and luci-app-client-devices required" "error"
-		rm -rf "$dir"
-		exit 1
-	fi
-
 	# verify checksums; releases from v1.2.0 on must ship SHA256SUMS.txt,
 	# for older ones its absence is only a warning
 	sumsurl=$(printf '%s' "$release" |
@@ -342,7 +293,71 @@ do_apply() {
 			rm -rf "$dir"
 			exit 1
 		}
+	fi
 
+	while read -r url; do
+		name=${url##*/}
+
+		case "$name" in
+			client-devices[-_][0-9]*|luci-app-client-devices[-_][0-9]*|\
+			luci-i18n-client-devices-ru[-_][0-9]*|luci-i18n-client-devices-ru[-_]git-*) ;;
+			*) continue ;;
+		esac
+
+		case "$name" in
+			-*)
+				write_status "$cur" "$latest" 1 "$JOB" "bad asset name" "error"
+				rm -rf "$dir"
+				exit 1
+				;;
+			""|*[!A-Za-z0-9._+-]*)
+				write_status "$cur" "$latest" 1 "$JOB" "bad asset name" "error"
+				rm -rf "$dir"
+				exit 1
+				;;
+		esac
+
+		# Re-publishing a tag can leave stale translation assets on GitHub.
+		case "$name" in
+			luci-i18n-client-devices-ru[-_]*)
+				if [ -f "$dir/SHA256SUMS.txt" ]; then
+					listed=0
+					while read -r lsum lname || [ -n "$lname" ]; do
+						[ "$lname" = "$name" ] && listed=1
+					done < "$dir/SHA256SUMS.txt"
+					[ "$listed" -eq 1 ] || continue
+				fi
+				;;
+		esac
+
+		echo "downloading $name"
+		http_download "$url" "$dir/$name" || {
+			write_status "$cur" "$latest" 1 "$JOB" "download failed: $name" "error"
+			rm -rf "$dir"
+			exit 1
+		}
+	done < "$dir/urls.txt"
+
+	# the release must carry both packages; the i18n package is optional
+	have_core=0
+	have_luci=0
+
+	for f in "$dir"/*."$ext"; do
+		[ -e "$f" ] || continue
+
+		case "${f##*/}" in
+			client-devices[-_]* )          have_core=1 ;;
+			luci-app-client-devices[-_]* ) have_luci=1 ;;
+		esac
+	done
+
+	if [ $have_core -eq 0 ] || [ $have_luci -eq 0 ]; then
+		write_status "$cur" "$latest" 1 "$JOB" "incomplete release: client-devices and luci-app-client-devices required" "error"
+		rm -rf "$dir"
+		exit 1
+	fi
+
+	if [ -f "$dir/SHA256SUMS.txt" ]; then
 		: > "$dir/verify.sums"
 
 		# match every downloaded file against the sums file with a pure
@@ -381,10 +396,10 @@ do_apply() {
 	cd "$dir" || exit 1
 
 	if [ "$pm" = "apk" ]; then
-		apk update >/dev/null 2>&1
+		apk update >/dev/null 2>&1 || echo "warning: apk update failed, continuing"
 		apk add --allow-untrusted ./*.apk
 	else
-		opkg update >/dev/null 2>&1
+		opkg update >/dev/null 2>&1 || echo "warning: opkg update failed, continuing"
 		opkg install ./*.ipk
 	fi
 

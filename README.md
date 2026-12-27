@@ -68,6 +68,8 @@ Before you install:
 - The router needs HTTPS access to `raw.githubusercontent.com`, `api.github.com`, and GitHub release downloads. If needed, install `ca-bundle` with `apk add ca-bundle` or `opkg install ca-bundle`.
 - If the router cannot fetch the script, download `install.sh` on your computer. Run `scp -O install.sh root@192.168.1.1:/tmp/`, then `ssh root@192.168.1.1 'sh /tmp/install.sh'`. If the router cannot reach GitHub at all, use [method A](#a-install-packages-from-github-releases).
 - To install a specific version, run `sh install.sh v1.1.0` or replace `sh` in the pipeline above with `sh -s -- v1.1.0`.
+- Installer language: Russian by default, English when `LANG`/`LC_ALL` is English. Force it with `--lang=ru` / `--lang=en`, e.g. `wget -qO- https://raw.githubusercontent.com/TidePODS4/client-devices/main/install.sh | sh -s -- --lang=en`.
+- The Russian translation package is optional: pass `--no-i18n` to skip it, or answer the prompt when running `sh install.sh` on a terminal.
 - To remove the packages, configuration, and vendor cache, run `sh install.sh --uninstall`.
 - Starting with v1.2.0, the installer and updater require `SHA256SUMS.txt`. They stop if the file is missing or a package fails verification. For older releases without checksums, they issue a warning and continue. Checksums from the same release verify file integrity but do not replace a digital signature.
 - Both `client-devices` and `luci-app-client-devices` must be present in the release. The Russian translation is optional.

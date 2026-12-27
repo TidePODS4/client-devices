@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -41,20 +41,13 @@ jobs:
 
       - name: Collect packages
         run: |
-          mkdir -p dist
-          find bin/packages -name '*client-devices*.${{ matrix.format }}' -exec cp {} dist/ \;
-          # The LuCI i18n package version may contain '~' (git-based versioning),
-          # but GitHub rewrites '~' to '.' in uploaded release asset names.
-          # That desyncs SHA256SUMS.txt (generated later from the on-disk names)
-          # from the published asset names, making installers reject the release.
-          # Normalize at the source so every stage sees identical names.
-          for f in dist/*; do
-            [ -e "$f" ] || continue
-            n=$(printf '%s' "${f##*/}" | tr '~' '.')
-            [ "$f" = "dist/$n" ] || mv "$f" "dist/$n"
-          done
-          ls -l dist
-          test -n "$(ls dist)"
+          version=$(sed -n 's/^PKG_VERSION:=//p' client-devices/Makefile)
+          revision=$(sed -n 's/^PKG_RELEASE:=//p' client-devices/Makefile)
+          if [[ $GITHUB_REF_TYPE == tag && $GITHUB_REF_NAME != "v$version" ]]; then
+            echo "Tag does not match package version $version" >&2
+            exit 1
+          fi
+          bash scripts/collect-packages.sh "${{ matrix.format }}" "$version-r$revision"
 
       - name: Upload packages
         uses: actions/upload-artifact@v4
@@ -65,6 +58,11 @@ jobs:
   release:
     name: Publish release
     needs: build
+    permissions:
+      contents: write
+    concurrency:
+      group: publish-${{ github.ref }}
+      cancel-in-progress: false
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
@@ -84,6 +82,8 @@ jobs:
           cat SHA256SUMS.txt
 
       - name: Prepare release notes from CHANGELOG.md
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           ver="${GITHUB_REF_NAME#v}"
           notes=""
@@ -97,10 +97,15 @@ jobs:
           printf '%s\n' "$notes" > release_notes.md
           cat release_notes.md
 
-      - uses: softprops/action-gh-release@v2
-        with:
-          files: |
-            dist/*.apk
-            dist/*.ipk
-            dist/SHA256SUMS.txt
-          body_path: release_notes.md
+      - name: Publish once, only if the tag still points to this build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git fetch --no-tags origin "refs/tags/$GITHUB_REF_NAME"
+          if [[ $(git rev-parse 'FETCH_HEAD^{commit}') != "$GITHUB_SHA" ]]; then
+            echo "Tag moved since this build started; refusing to publish" >&2
+            exit 1
+          fi
+          # Create, never update: a rerun must not mix two builds in one release.
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" \
+            --notes-file release_notes.md dist/*.apk dist/*.ipk dist/SHA256SUMS.txt

@@ -16,13 +16,18 @@ def run_sh(script):
 
 
 class ReleaseTest(unittest.TestCase):
-    def release(self, target, ext, mode):
+    def release(self, target, ext, mode, inject=""):
         suffix = '-1.2.0-r1.apk' if ext == 'apk' else '_1.2.0-1_all.ipk'
         packages = [p + suffix for p in ('client-devices', 'luci-app-client-devices')]
         if mode == 'extra':
             packages += ['luci-i18n-client-devices-ru' + suffix, 'other' + suffix,
                          'client-devices-debug' + suffix]
         files = packages[:1] * 2 if mode == 'duplicate' else packages
+        if mode == 'stale':
+            good = 'luci-i18n-client-devices-ru' + suffix.replace('1.2.0', '26.361.74213.dfcc551')
+            stale = good.replace('74213.dfcc551', '74622.ff8a1ea')
+            files = packages + [good]
+            packages = [stale] + files
         if mode == 'missing':
             files = packages[:1]
         sums = ''.join(f'{hashlib.sha256(f.encode()).hexdigest()}  {f}\n' for f in files)
@@ -51,7 +56,7 @@ http_download() { fetch "$@"; }
         setup = f"release='{release}'; sums='{sums}'; EXT={ext}\n" + setup
         setup += 'apk() { :; }\n' if ext == 'apk' else 'opkg() { :; }\n'
         if target == 'install':
-            code = INSTALL[:INSTALL.index('fetch() {')] + setup
+            code = INSTALL[:INSTALL.index('fetch() {')] + inject + setup
             code += INSTALL[INSTALL.index('URLS=$('):INSTALL.index('# --- установка ')]
         else:
             code = UPDATE[UPDATE.index('ver_cmp()'):UPDATE.index('fetch_tool()')] + setup
@@ -60,6 +65,33 @@ http_download() { fetch "$@"; }
             code = code.replace('exec >> "$LOG" 2>&1', ':')
             code += '\n}\ndo_apply\n'
         return run_sh('exec 3>&1\n' + code + '\ncat "$D/downloads" >&3\n')
+
+    def test_stale_translation(self):
+        for target in ('install', 'update'):
+            for ext in ('apk', 'ipk'):
+                with self.subTest(target=target, ext=ext):
+                    result = self.release(target, ext, 'stale')
+                    self.assertEqual(result.returncode, 0, result)
+                    self.assertIn(b'dfcc551', result.stdout)
+                    self.assertNotIn(b'ff8a1ea', result.stdout)
+
+    def test_language_catalog(self):
+        code = INSTALL[:INSTALL.index('fetch() {')]
+        for lang, needle in (('ru', 'Определяю последнюю'), ('en', 'Determining the latest')):
+            with self.subTest(lang=lang):
+                result = run_sh(code + f'\nCDLANG={lang}\nL latest\n')
+                self.assertEqual(result.returncode, 0, result)
+                self.assertIn(needle.encode('utf-8'), result.stdout)
+
+    def test_no_i18n(self):
+        for ext in ('apk', 'ipk'):
+            with self.subTest(ext=ext):
+                base = self.release('install', ext, 'extra')
+                self.assertEqual(base.returncode, 0, base)
+                self.assertIn(b'luci-i18n-client-devices-ru', base.stdout)
+                skipped = self.release('install', ext, 'extra', inject='NO_I18N=1\n')
+                self.assertEqual(skipped.returncode, 0, skipped)
+                self.assertNotIn(b'luci-i18n-client-devices-ru', skipped.stdout)
 
     def test_package_selection(self):
         for target in ('install', 'update'):

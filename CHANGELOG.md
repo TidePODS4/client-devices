@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.2.2
+
+### Fixes
+- The installer and updater ignore stale translation assets absent from the
+  release checksum list. Every installed package still requires verification.
+- Translation downloads use the same release filenames as the core and LuCI
+  packages. Their internal LuCI versions are unchanged to avoid downgrades.
+- Publication is serialized per tag. A moved tag or an existing release
+  prevents the workflow from overwriting the published packages.
+- Installer messages can be shown in English or Russian: `--lang=en` /
+  `--lang=ru`; the language is also detected from LANG/LC_ALL (default: Russian).
+- The Russian translation package is now optional: `--no-i18n` flag, or an
+  interactive question when install.sh runs on a terminal.
+- `apk update` / `opkg update` failures are reported instead of silently ignored.
+
 ## 1.2.1
 
 ### Fixes
