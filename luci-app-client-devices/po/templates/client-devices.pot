@@ -20,10 +20,19 @@ msgstr ""
 msgid "Address assignment"
 msgstr ""
 
+msgid "All Wi-Fi networks"
+msgstr ""
+
+msgid "All bands"
+msgstr ""
+
 msgid "All devices the router can see — wired and wireless, with DHCP or static addresses. Click a row for details or to give a device a friendly name."
 msgstr ""
 
 msgid "All networks"
+msgstr ""
+
+msgid "An update is already running — waiting for it to finish…"
 msgstr ""
 
 msgid "Any connection"
@@ -36,6 +45,15 @@ msgid "Auto refresh: off"
 msgstr ""
 
 msgid "Band / channel"
+msgstr ""
+
+msgid "Check GitHub for a newer release and install it"
+msgstr ""
+
+msgid "Check for updates"
+msgstr ""
+
+msgid "Checking…"
 msgstr ""
 
 msgid "Client Devices"
@@ -69,6 +87,9 @@ msgid "Device"
 msgstr ""
 
 msgid "Device / port"
+msgstr ""
+
+msgid "Downloading…"
 msgstr ""
 
 msgid "Every %d s"
@@ -107,6 +128,12 @@ msgstr ""
 msgid "Inactive for"
 msgstr ""
 
+msgid "Install update"
+msgstr ""
+
+msgid "Installing…"
+msgstr ""
+
 msgid "Known, offline"
 msgstr ""
 
@@ -138,6 +165,9 @@ msgid "No devices found."
 msgstr ""
 
 msgid "No devices match the current filter."
+msgstr ""
+
+msgid "No update status"
 msgstr ""
 
 msgid "Offline"
@@ -206,6 +236,18 @@ msgstr ""
 msgid "Status"
 msgstr ""
 
+msgid "The router did not answer"
+msgstr ""
+
+msgid "The router is busy with another update"
+msgstr ""
+
+msgid "The update check did not finish in time"
+msgstr ""
+
+msgid "The update did not finish in time"
+msgstr ""
+
 msgid "Traffic (RX / TX)"
 msgstr ""
 
@@ -224,6 +266,21 @@ msgstr ""
 msgid "Unresolved neighbour"
 msgstr ""
 
+msgid "Update available: %s → %s"
+msgstr ""
+
+msgid "Update check failed: %s"
+msgstr ""
+
+msgid "Update failed"
+msgstr ""
+
+msgid "Update failed: %s"
+msgstr ""
+
+msgid "Update installed (%s). Reloading…"
+msgstr ""
+
 msgid "Updated %s"
 msgstr ""
 
@@ -236,7 +293,13 @@ msgstr ""
 msgid "Wi-Fi"
 msgstr ""
 
+msgid "Wi-Fi band"
+msgstr ""
+
 msgid "Wired"
+msgstr ""
+
+msgid "You are using the latest version (%s)."
 msgstr ""
 
 msgid "channel %s"

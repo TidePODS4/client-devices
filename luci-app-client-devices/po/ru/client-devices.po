@@ -22,11 +22,20 @@ msgstr "Адрес"
 msgid "Address assignment"
 msgstr "Назначение адреса"
 
+msgid "All Wi-Fi networks"
+msgstr "Все сети Wi-Fi"
+
+msgid "All bands"
+msgstr "Все диапазоны"
+
 msgid "All devices the router can see — wired and wireless, with DHCP or static addresses. Click a row for details or to give a device a friendly name."
 msgstr "Все устройства, которые видит роутер: проводные и беспроводные, с адресом по DHCP или статическим. Нажмите на строку, чтобы открыть подробности или задать устройству понятное имя."
 
 msgid "All networks"
 msgstr "Все сети"
+
+msgid "An update is already running — waiting for it to finish…"
+msgstr "Другое обновление уже выполняется — жду его завершения…"
 
 msgid "Any connection"
 msgstr "Любое подключение"
@@ -39,6 +48,15 @@ msgstr "Автообновление: выкл."
 
 msgid "Band / channel"
 msgstr "Диапазон / канал"
+
+msgid "Check GitHub for a newer release and install it"
+msgstr "Проверить GitHub на новую версию и установить её"
+
+msgid "Check for updates"
+msgstr "Проверить обновления"
+
+msgid "Checking…"
+msgstr "Проверяю…"
 
 msgid "Client Devices"
 msgstr "Клиентские устройства"
@@ -72,6 +90,9 @@ msgstr "Устройство"
 
 msgid "Device / port"
 msgstr "Интерфейс / порт"
+
+msgid "Downloading…"
+msgstr "Скачиваю…"
 
 msgid "Every %d s"
 msgstr "Каждые %d с"
@@ -109,6 +130,12 @@ msgstr "Неактивно"
 msgid "Inactive for"
 msgstr "Без активности"
 
+msgid "Install update"
+msgstr "Установить обновление"
+
+msgid "Installing…"
+msgstr "Устанавливаю…"
+
 msgid "Known, offline"
 msgstr "Известные, не в сети"
 
@@ -141,6 +168,9 @@ msgstr "Устройства не найдены."
 
 msgid "No devices match the current filter."
 msgstr "Под текущий фильтр не подходит ни одно устройство."
+
+msgid "No update status"
+msgstr "Нет статуса обновления"
 
 msgid "Offline"
 msgstr "Не в сети"
@@ -208,6 +238,18 @@ msgstr "Статическая аренда"
 msgid "Status"
 msgstr "Состояние"
 
+msgid "The router did not answer"
+msgstr "Роутер не ответил"
+
+msgid "The router is busy with another update"
+msgstr "Роутер занят другим обновлением"
+
+msgid "The update check did not finish in time"
+msgstr "Проверка обновлений не завершилась вовремя"
+
+msgid "The update did not finish in time"
+msgstr "Обновление не завершилось вовремя"
+
 msgid "Traffic (RX / TX)"
 msgstr "Трафик (приём / передача)"
 
@@ -226,6 +268,21 @@ msgstr "Недоступно"
 msgid "Unresolved neighbour"
 msgstr "Неразрешённый сосед"
 
+msgid "Update available: %s → %s"
+msgstr "Доступно обновление: %s → %s"
+
+msgid "Update check failed: %s"
+msgstr "Не удалось проверить обновления: %s"
+
+msgid "Update failed"
+msgstr "Обновление не удалось"
+
+msgid "Update failed: %s"
+msgstr "Обновление не удалось: %s"
+
+msgid "Update installed (%s). Reloading…"
+msgstr "Обновление установлено (%s). Перезагружаю…"
+
 msgid "Updated %s"
 msgstr "Обновлено в %s"
 
@@ -238,8 +295,14 @@ msgstr "Производитель"
 msgid "Wi-Fi"
 msgstr "Wi-Fi"
 
+msgid "Wi-Fi band"
+msgstr "Диапазон Wi-Fi"
+
 msgid "Wired"
 msgstr "Проводное"
+
+msgid "You are using the latest version (%s)."
+msgstr "У вас последняя версия (%s)."
 
 msgid "channel %s"
 msgstr "канал %s"

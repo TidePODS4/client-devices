@@ -28,6 +28,26 @@ const callSetAlias = rpc.declare({
 	expect: { '': {} }
 });
 
+const callCheckUpdate = rpc.declare({
+	object: 'client-devices',
+	method: 'check_update',
+	params: [ 'job' ],
+	expect: { '': {} }
+});
+
+const callUpdateStatus = rpc.declare({
+	object: 'client-devices',
+	method: 'update_status',
+	expect: { '': {} }
+});
+
+const callApplyUpdate = rpc.declare({
+	object: 'client-devices',
+	method: 'apply_update',
+	params: [ 'job' ],
+	expect: { '': {} }
+});
+
 const PREFS_KEY = 'luci-app-client-devices';
 const STATE_RANK = { online: 0, idle: 1, failed: 2, offline: 3 };
 const BANDS = { '2g': '2.4 GHz', '5g': '5 GHz', '6g': '6 GHz', '60g': '60 GHz' };
@@ -36,6 +56,7 @@ const CSS = `
 :root { --cd-line: rgba(127,127,127,.25); --cd-soft: rgba(127,127,127,.12);
 	--cd-on: #2e9e5b; --cd-idle: #d39e00; --cd-fail: #d9534f; --cd-off: #9a9a9a; --cd-acc: #3d7fd6; }
 .cd-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: .6em; margin: 1em 0; }
+.cd-version { font-size: .5em; font-weight: normal; opacity: .55; margin-left: .5em; vertical-align: middle; }
 .cd-card { border: 1px solid var(--cd-line); border-radius: 8px; padding: .65em .9em; cursor: pointer;
 	background: transparent; color: inherit; text-align: left; font: inherit; transition: border-color .15s, background .15s; }
 .cd-card:hover { background: var(--cd-soft); }
@@ -45,6 +66,7 @@ const CSS = `
 .cd-toolbar { display: flex; flex-wrap: wrap; gap: .5em; align-items: center; margin-bottom: .8em; }
 .cd-toolbar .cd-search { flex: 1 1 220px; min-width: 180px; }
 .cd-toolbar select, .cd-toolbar input[type="search"] { width: auto; margin: 0; }
+.cd-toolbar select { max-width: 100%; }
 .cd-toolbar .cd-search input { width: 100%; box-sizing: border-box; }
 .cd-toolbar label.cd-check { display: inline-flex; gap: .35em; align-items: center; white-space: nowrap; margin: 0; }
 .cd-spacer { flex: 1 1 auto; }
@@ -212,11 +234,14 @@ return view.extend({
 		this.vendorCache = {};
 		this.lookupTries = 0;
 		this.lastLookup = 0;
+		this.updateState = null;
 		this.prefs = {
 			q: '',
 			status: [ 'present', 'online', 'idle', 'wifi', 'wired', 'offline', 'failed', 'all' ].includes(p.status) ? p.status : 'present',
 			conn: p.conn || '',
 			iface: p.iface || '',
+			ssid: typeof p.ssid == 'string' ? p.ssid : '',
+			band: Object.keys(BANDS).includes(p.band) ? p.band : '',
 			ipv6: !!p.ipv6,
 			interval: (p.interval != null) ? +p.interval : 10,
 			sortKey: p.sortKey || 'ip',
@@ -274,12 +299,29 @@ return view.extend({
 		return q.toLowerCase().split(/\s+/).filter(Boolean).every(t => hay.indexOf(t) >= 0);
 	},
 
+	matchesWifi(d, p) {
+		if (!p.ssid && !p.band)
+			return true;
+
+		if (d.conn != 'wifi')
+			return false;
+
+		// Bridge-only clients may have an AP port but no station statistics.
+		const w = d.wifi || {};
+		const dev = w.dev || d.port;
+		const ap = dev && (!w.ssid || !w.band) && (this.data.aps || []).find(a => a.dev === dev);
+
+		return (!p.ssid || (w.ssid || (ap && ap.ssid)) === p.ssid) &&
+			(!p.band || (w.band || (ap && ap.band)) === p.band);
+	},
+
 	filtered() {
 		const p = this.prefs;
 		const list = (this.data.devices || []).filter(d =>
 			this.matchesStatus(d, p.status) &&
 			(!p.conn || d.conn == p.conn) &&
 			(!p.iface || (d.iface || '') == p.iface) &&
+			this.matchesWifi(d, p) &&
 			this.matchesQuery(d, p.q));
 
 		const key = p.sortKey, dir = p.sortDir;
@@ -355,6 +397,202 @@ return view.extend({
 		}).catch(() => {});
 	},
 
+	/* ---------------------------------------------------------- update */
+
+	syncUpdateBtn() {
+		const btn = this.updateBtn, st = this.updateState;
+
+		if (!btn)
+			return;
+
+		const busy = st && (st.running || [ 'starting', 'downloading', 'installing' ].includes(st.phase));
+
+		let label = _('Check for updates');
+
+		if (busy)
+			label = st.phase == 'installing' ? _('Installing…')
+				: st.phase == 'downloading' ? _('Downloading…')
+				: _('Checking…');
+
+		dom.content(btn, [ label ]);
+		btn.disabled = !!busy;
+	},
+
+	// Opaque id for one check/apply run. The updater echoes it back in
+	// the status file, so we can match our own result and ignore stale
+	// ones — no comparison of browser and router clocks involved.
+	newJobId() {
+		return 'j' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+	},
+
+	// Poll update_status until the status carries our job id and the
+	// updater is idle, or give up. Resolves with { st, completed }.
+	// Busy polls run every second (up to ~5 min — downloads can be
+	// slow); idle polls every 500 ms (up to ~10 s) — a job that never
+	// shows up means the script failed to start. Transient rpc errors
+	// are retried: rpcd restarts itself at the end of an update.
+	pollUpdate(job) {
+		return new Promise((resolve, reject) => {
+			let busyTries = 0, idleTries = 0;
+
+			const tick = () => {
+				callUpdateStatus().then(st => {
+					if (!st)
+						throw new Error(_('No update status'));
+
+					const busy = st.running || [ 'starting', 'downloading', 'installing' ].includes(st.phase);
+
+					this.updateState = st;
+					this.syncUpdateBtn();
+
+					if (st.job === job && !busy)
+						resolve({ st: st, completed: true });
+					else if (busy && busyTries < 300) {
+						busyTries++;
+						window.setTimeout(tick, 1000);
+					}
+					else if (!busy && idleTries < 20) {
+						idleTries++;
+						window.setTimeout(tick, 500);
+					}
+					else {
+						resolve({ st: st, completed: false });
+					}
+				}).catch(() => {
+					if (busyTries + idleTries < 300) {
+						busyTries++;
+						window.setTimeout(tick, 2000);
+					}
+					else {
+						reject(new Error(_('The router did not answer')));
+					}
+				});
+			};
+
+			window.setTimeout(tick, 500);
+		});
+	},
+
+	// Wait until no update operation is in flight any more.
+	waitForIdle(tries) {
+		return callUpdateStatus().then(st => {
+			if (st && st.running && (tries || 0) < 300)
+				return new Promise(res => window.setTimeout(res, 1000))
+					.then(() => this.waitForIdle((tries || 0) + 1));
+
+			return st;
+		});
+	},
+
+	// Start a check/apply with a job id. If the updater reports that
+	// another operation is in flight, wait for it and retry (up to
+	// twice) — we never treat "running" as "started".
+	runUpdate(action, job, retries) {
+		const call = action == 'check' ? callCheckUpdate : callApplyUpdate;
+
+		return call(job).then(res => {
+			if (res && res.error)
+				throw new Error(res.error);
+
+			if (res && res.running) {
+				if ((retries || 0) >= 2)
+					throw new Error(_('The router is busy with another update'));
+
+				ui.addNotification(null, E('p', {}, [
+					T(_('An update is already running — waiting for it to finish…'))
+				]), 'info');
+
+				return this.waitForIdle().then(() => this.runUpdate(action, job, (retries || 0) + 1));
+			}
+
+			return this.pollUpdate(job);
+		});
+	},
+
+	checkForUpdates() {
+		const btn = this.updateBtn;
+		const job = this.newJobId();
+
+		btn.disabled = true;
+		dom.content(btn, [ _('Checking…') ]);
+
+		this.runUpdate('check', job).then(({ st, completed }) => {
+			if (!completed)
+				throw new Error(_('The update check did not finish in time'));
+
+			if (st.error)
+				throw new Error(st.error);
+
+			this.syncUpdateBtn();
+
+			if (st.available)
+				this.offerUpdate(st);
+			else
+				ui.addNotification(null, E('p', {}, [
+					T(_('You are using the latest version (%s).').format(st.version || '?'))
+				]), 'info');
+		}).catch(err => {
+			this.updateState = null;
+			this.syncUpdateBtn();
+			ui.addNotification(null, E('p', {}, [
+				T(_('Update check failed: %s').format(err.message))
+			]), 'danger');
+		});
+	},
+
+	offerUpdate(st) {
+		ui.addNotification(null, E('div', {}, [
+			E('p', {}, [
+				T(_('Update available: %s → %s').format(st.version || '?', st.latest || '?'))
+			]),
+			E('div', { 'class': 'right' }, [
+				E('button', {
+					'class': 'btn cbi-button cbi-button-positive',
+					'click': ui.createHandlerFn(this, () => this.applyUpdate())
+				}, [ _('Install update') ])
+			])
+		]), 'info');
+	},
+
+	applyUpdate() {
+		const btn = this.updateBtn;
+		const job = this.newJobId();
+
+		btn.disabled = true;
+		dom.content(btn, [ _('Downloading…') ]);
+
+		this.runUpdate('apply', job).then(({ st, completed }) => {
+			if (!completed)
+				throw new Error(_('The update did not finish in time'));
+
+			if (st.phase == 'done') {
+				ui.addNotification(null, E('p', {}, [
+					T(_('Update installed (%s). Reloading…').format(st.latest || ''))
+				]), 'info');
+
+				window.setTimeout(() => window.location.reload(), 2500);
+				return;
+			}
+
+			// update.sh found nothing newer while we were applying
+			if (!st.error && st.phase == 'idle') {
+				this.syncUpdateBtn();
+				ui.addNotification(null, E('p', {}, [
+					T(_('You are using the latest version (%s).').format(st.version || '?'))
+				]), 'info');
+				return;
+			}
+
+			throw new Error(st.error || _('Update failed'));
+		}).catch(err => {
+			this.updateState = null;
+			this.syncUpdateBtn();
+			ui.addNotification(null, E('p', {}, [
+				T(_('Update failed: %s').format(err.message))
+			]), 'danger');
+		});
+	},
+
 	setPolling() {
 		if (this.pollFn)
 			poll.remove(this.pollFn);
@@ -401,6 +639,7 @@ return view.extend({
 			'title': _('Show only these devices'),
 			'click': () => {
 				this.prefs.status = (this.prefs.status == key && key != 'present') ? 'present' : key;
+				this.resolveWifiFilters('status');
 				this.persist();
 				this.syncToolbar();
 				this.update();
@@ -545,7 +784,7 @@ return view.extend({
 		if (!this.tbody)
 			return;
 
-		this.updateIfaceOptions();
+		this.updateFilterOptions();
 		dom.content(this.cardsNode, this.renderCards());
 		dom.content(this.thead, this.renderHead());
 		dom.content(this.tbody, this.renderBody());
@@ -553,28 +792,47 @@ return view.extend({
 		this.setError(null);
 	},
 
-	updateIfaceOptions() {
-		const ifaces = [ ...new Set((this.data.devices || []).map(d => d.iface).filter(Boolean)) ].sort();
-		const sel = this.ifaceSelect;
-		const cur = this.prefs.iface;
+	updateFilterOptions() {
+		const devices = this.data.devices || [];
+		const wifi = (this.data.aps || []).concat(devices.map(d => d.wifi).filter(Boolean));
+		const fill = (sel, current, label, values, names) => {
+			const options = [ ...new Set(values.filter(Boolean)) ];
 
-		if (cur && !ifaces.includes(cur))
-			ifaces.push(cur);
+			if (current && !options.includes(current))
+				options.push(current);
 
-		const sig = ifaces.join(',');
+			const sig = JSON.stringify(options);
+			if (sel.dataset.sig !== sig) {
+				sel.dataset.sig = sig;
+				dom.content(sel, [ E('option', { 'value': '' }, label) ].concat(
+					options.map(v => E('option', { 'value': v }, [ T(names ? names[v] : v) ]))));
+			}
+			sel.value = current;
+		};
 
-		if (sel.dataset.sig === sig)
-			return;
+		fill(this.ifaceSelect, this.prefs.iface, _('All networks'), devices.map(d => d.iface).sort());
+		fill(this.ssidSelect, this.prefs.ssid, _('All Wi-Fi networks'), wifi.map(w => w.ssid).sort());
+		fill(this.bandSelect, this.prefs.band, _('All bands'), Object.keys(BANDS).filter(b =>
+			b == '2g' || b == '5g' || wifi.some(w => w.band == b)), BANDS);
+	},
 
-		sel.dataset.sig = sig;
-		dom.content(sel, [ E('option', { 'value': '' }, _('All networks')) ].concat(
-			ifaces.map(i => E('option', { 'value': i, 'selected': i == cur ? '' : null }, [ T(i) ]))));
+	resolveWifiFilters(key) {
+		const p = this.prefs;
+		if ((key == 'ssid' || key == 'band') && p[key]) {
+			if (p.conn != 'wifi')
+				p.conn = '';
+			if (p.status == 'wired')
+				p.status = 'present';
+		}
+		else if ((key == 'conn' && p.conn && p.conn != 'wifi') || (key == 'status' && p.status == 'wired')) {
+			p.ssid = '';
+			p.band = '';
+		}
 	},
 
 	syncToolbar() {
 		this.statusSelect.value = this.prefs.status;
 		this.connSelect.value = this.prefs.conn;
-		this.ifaceSelect.value = this.prefs.iface;
 	},
 
 	showDetails(d, focusAlias) {
@@ -662,6 +920,8 @@ return view.extend({
 		const onChange = (key, el, cast) => {
 			el.addEventListener('change', () => {
 				p[key] = cast ? cast(el.value) : el.value;
+				this.resolveWifiFilters(key);
+				this.syncToolbar();
 				this.persist();
 
 				if (key == 'interval')
@@ -695,6 +955,9 @@ return view.extend({
 
 		this.ifaceSelect = onChange('iface', E('select', { 'class': 'cbi-input-select', 'title': _('Network') }));
 
+		this.ssidSelect = onChange('ssid', E('select', { 'class': 'cbi-input-select', 'title': _('SSID') }));
+		this.bandSelect = onChange('band', E('select', { 'class': 'cbi-input-select', 'title': _('Wi-Fi band') }));
+
 		const ipv6 = E('input', { 'type': 'checkbox' });
 
 		ipv6.checked = p.ipv6;
@@ -712,6 +975,12 @@ return view.extend({
 			'click': ui.createHandlerFn(this, () => this.refresh())
 		}, _('Refresh'));
 
+		this.updateBtn = E('button', {
+			'class': 'btn cbi-button',
+			'title': _('Check GitHub for a newer release and install it'),
+			'click': ui.createHandlerFn(this, () => this.checkForUpdates())
+		}, _('Check for updates'));
+
 		this.cardsNode = E('div', { 'class': 'cd-cards' });
 		this.errorNode = E('div');
 		this.thead = E('thead');
@@ -720,22 +989,26 @@ return view.extend({
 
 		const root = E('div', { 'class': 'cd-root' }, [
 			E('style', {}, CSS),
-			E('h2', {}, _('Client Devices')),
+			E('h2', {}, [
+				_('Client Devices'),
+				data && data.version && data.version != 'unknown'
+					? E('small', { 'class': 'cd-version' }, [ T('v' + data.version) ])
+					: ''
+			]),
 			E('div', { 'class': 'cbi-map-descr' }, _('All devices the router can see — wired and wireless, with DHCP or static addresses. Click a row for details or to give a device a friendly name.')),
 			this.errorNode,
 			this.cardsNode,
 			E('div', { 'class': 'cd-toolbar' }, [
 				E('div', { 'class': 'cd-search' }, search),
-				this.statusSelect, this.connSelect, this.ifaceSelect,
+				this.statusSelect, this.connSelect, this.ifaceSelect, this.ssidSelect, this.bandSelect,
 				E('label', { 'class': 'cd-check' }, [ ipv6, _('IPv6') ]),
 				E('span', { 'class': 'cd-spacer' }),
-				interval, refreshBtn
+				interval, refreshBtn, this.updateBtn
 			]),
 			E('div', { 'class': 'cbi-section' }, E('table', { 'class': 'table cd-table' }, [ this.thead, this.tbody ])),
 			this.footerNode
 		]);
 
-		this.updateIfaceOptions();
 		this.syncToolbar();
 		this.update();
 

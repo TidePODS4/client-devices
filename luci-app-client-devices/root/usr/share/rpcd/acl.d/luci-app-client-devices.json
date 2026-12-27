@@ -3,13 +3,13 @@
 		"description": "Grant access to the Client Devices overview",
 		"read": {
 			"ubus": {
-				"client-devices": [ "list" ]
+				"client-devices": [ "list", "version", "update_status" ]
 			},
 			"uci": [ "client-devices" ]
 		},
 		"write": {
 			"ubus": {
-				"client-devices": [ "lookup_vendors", "set_alias" ]
+				"client-devices": [ "lookup_vendors", "set_alias", "check_update", "apply_update" ]
 			},
 			"uci": [ "client-devices" ]
 		}

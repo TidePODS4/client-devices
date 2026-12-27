@@ -724,6 +724,75 @@ function set_alias(mac, name) {
 	return { result: true, mac: mac, name: (name != '') ? name : null };
 }
 
+/* ---------------------------------------------------------------- update */
+
+const VERSION_FILE = '/usr/lib/client-devices/version';
+const RUN_DIR = '/var/run/client-devices-update';
+const UPDATE_STATUS = `${RUN_DIR}/status.json`;
+const UPDATE_SH = '/usr/lib/client-devices/update.sh';
+const UPDATE_LOCK = `${RUN_DIR}/lock`;
+
+// Installed version, written by the package Makefile at install time.
+function get_version() {
+	return trim(readfile(VERSION_FILE) ?? '') || 'unknown';
+}
+
+// The updater locks with a mkdir()-ed directory holding the pid of the
+// running script. True while that process is alive — or while a young
+// lock has no pid yet (the holder is still starting up).
+function update_lock_running() {
+	const st = stat(UPDATE_LOCK);
+
+	if (!st)
+		return false;
+
+	let pid = '';
+
+	try { pid = trim(readfile(`${UPDATE_LOCK}/pid`) ?? ''); }
+	catch (e) { pid = ''; }
+
+	if (pid != '' && access(`/proc/${pid}`))
+		return true;
+
+	return (time() - st.mtime) < 120;
+}
+
+// Last result of "update.sh check/apply", plus the installed version.
+function update_status() {
+	let st = null;
+
+	try { st = json(readfile(UPDATE_STATUS) ?? ''); }
+	catch (e) { st = null; }
+
+	if (type(st) != 'object')
+		st = {};
+
+	st.running = update_lock_running();
+	st.version = get_version();
+
+	return st;
+}
+
+// Spawn update.sh in the background (same pattern as start_vendor_lookup).
+// "job" is an opaque id from the caller; the script echoes it into the
+// status file so the page can match its own result and ignore stale ones.
+function start_update(action, job) {
+	if (action != 'check' && action != 'apply')
+		return { error: 'Unknown action' };
+
+	job = (type(job) == 'string' && match(job, /^[A-Za-z0-9_-]{1,32}$/)) ? job : '';
+
+	if (update_lock_running())
+		return { running: true };
+
+	const suffix = job ? ` ${job}` : '';
+	const p = popen(`${UPDATE_SH} ${action}${suffix} </dev/null >/dev/null 2>&1 &`);
+
+	p?.close();
+
+	return { started: true, action: action, job: job };
+}
+
 /* ---------------------------------------------------------------- collect */
 
 function new_device(mac) {
@@ -906,9 +975,10 @@ function collect(opts) {
 		generated: now,
 		hostname: trim(readfile('/proc/sys/kernel/hostname') ?? ''),
 		vendor_lookup: cfg.vendor_lookup,
+		version: get_version(),
 		aps: values(wl.aps),
 		devices: list
 	};
 }
 
-export { norm_mac, to_oui, is_random, settings, load_vendor_cache, lookup_vendors, lookup_lock, start_vendor_lookup, set_alias, collect };
+export { norm_mac, to_oui, is_random, settings, load_vendor_cache, lookup_vendors, lookup_lock, start_vendor_lookup, set_alias, get_version, update_status, start_update, collect };

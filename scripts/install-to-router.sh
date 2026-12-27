@@ -17,9 +17,16 @@ install -D -m 0644 "$B/clientdevices.uc"        "$STAGE/usr/share/ucode/clientde
 install -D -m 0644 "$B/client-devices.rpcd.uc"  "$STAGE/usr/share/rpcd/ucode/client-devices.uc"
 install -D -m 0644 "$B/client-devices.config"   "$STAGE/tmp/client-devices.config"
 install -D -m 0644 "$B/client-devices.keep"     "$STAGE/lib/upgrade/keep.d/client-devices"
+install -D -m 0755 "$B/update.sh"               "$STAGE/usr/lib/client-devices/update.sh"
 install -D -m 0644 "$L/root/usr/share/rpcd/acl.d/luci-app-client-devices.json" "$STAGE/usr/share/rpcd/acl.d/luci-app-client-devices.json"
 install -D -m 0644 "$L/root/usr/share/luci/menu.d/luci-app-client-devices.json" "$STAGE/usr/share/luci/menu.d/luci-app-client-devices.json"
 install -D -m 0644 "$L/htdocs/luci-static/resources/view/client-devices/overview.js" "$STAGE/www/luci-static/resources/view/client-devices/overview.js"
+
+# version file, so the LuCI page can show the version and check for updates
+V=$(sed -n 's/^PKG_VERSION:=//p' "$ROOT/client-devices/Makefile" | head -1)
+R=$(sed -n 's/^PKG_RELEASE:=//p' "$ROOT/client-devices/Makefile" | head -1)
+install -D -m 0644 /dev/null "$STAGE/usr/lib/client-devices/version"
+printf '%s-r%s\n' "${V:-0}" "${R:-0}" > "$STAGE/usr/lib/client-devices/version"
 
 tar -C "$STAGE" -cf - . | ssh "$TARGET" '
 	set -e

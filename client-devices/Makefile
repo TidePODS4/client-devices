@@ -3,7 +3,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=client-devices
-PKG_VERSION:=1.1.1
+PKG_VERSION:=1.2.0
 PKG_RELEASE:=1
 
 PKG_LICENSE:=MIT
@@ -44,6 +44,9 @@ define Package/client-devices/install
 	$(INSTALL_DATA) ./files/clientdevices.uc $(1)/usr/share/ucode/clientdevices.uc
 	$(INSTALL_DIR) $(1)/usr/share/rpcd/ucode
 	$(INSTALL_DATA) ./files/client-devices.rpcd.uc $(1)/usr/share/rpcd/ucode/client-devices.uc
+	$(INSTALL_DIR) $(1)/usr/lib/client-devices
+	$(INSTALL_BIN) ./files/update.sh $(1)/usr/lib/client-devices/update.sh
+	echo "$(PKG_VERSION)-r$(PKG_RELEASE)" > $(1)/usr/lib/client-devices/version
 	$(INSTALL_DIR) $(1)/etc/config
 	$(INSTALL_CONF) ./files/client-devices.config $(1)/etc/config/client-devices
 	$(INSTALL_DIR) $(1)/lib/upgrade/keep.d
