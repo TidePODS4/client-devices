@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.1
+
+### Fixes
+- Package filenames are now normalized at build time (`~` -> `.`). In v1.2.0
+  GitHub rewrote `~` in the i18n package name when the release assets were
+  uploaded, so the published `SHA256SUMS.txt` entries no longer matched the
+  asset names and the installers (correctly) rejected the release.
+
 ## 1.2.0
 
 ### Automatic installation & updates

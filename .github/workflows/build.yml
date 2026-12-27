@@ -43,6 +43,16 @@ jobs:
         run: |
           mkdir -p dist
           find bin/packages -name '*client-devices*.${{ matrix.format }}' -exec cp {} dist/ \;
+          # The LuCI i18n package version may contain '~' (git-based versioning),
+          # but GitHub rewrites '~' to '.' in uploaded release asset names.
+          # That desyncs SHA256SUMS.txt (generated later from the on-disk names)
+          # from the published asset names, making installers reject the release.
+          # Normalize at the source so every stage sees identical names.
+          for f in dist/*; do
+            [ -e "$f" ] || continue
+            n=$(printf '%s' "${f##*/}" | tr '~' '.')
+            [ "$f" = "dist/$n" ] || mv "$f" "dist/$n"
+          done
           ls -l dist
           test -n "$(ls dist)"
 
