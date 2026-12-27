@@ -1,151 +1,152 @@
-# client-devices — все клиенты роутера OpenWrt на одной странице
+# client-devices — OpenWrt clients in LuCI and on the command line
 
-Пакеты для OpenWrt, которые показывают **все устройства в сети роутера** независимо от типа подключения: проводные и Wi-Fi, с адресом по DHCP или статическим.
-Есть отдельная страница в LuCI (**Статус → Клиентские устройства**) и команда `list-clients` для терминала.
+**English** · [Русский](README.ru.md)
 
-Проект вырос из скрипта [SimplyProgrammer/OpenWrt-list-client-devices](https://github.com/SimplyProgrammer/OpenWrt-list-client-devices).
+See wired and Wi-Fi clients on your OpenWrt router in one place, whether they use DHCP or static addresses.
+Open **Status → Client Devices** in LuCI or run `list-clients` in a terminal.
 
-![Страница в LuCI](docs/screenshot.png)
+This project grew out of the script [SimplyProgrammer/OpenWrt-list-client-devices](https://github.com/SimplyProgrammer/OpenWrt-list-client-devices).
 
----
-
-## Содержание
-
-1. [Возможности](#возможности)
-2. [Требования](#требования)
-3. [Установка](#установка)
-   - [Автоматическая установка (одна команда)](#автоматическая-установка-одна-команда)
-   - [Способ А. Готовые пакеты из Releases](#способ-а-готовые-пакеты-из-releases)
-   - [Способ Б. Собрать через GitHub Actions в своём форке](#способ-б-собрать-через-github-actions-в-своём-форке)
-   - [Способ В. Собрать локально в OpenWrt SDK](#способ-в-собрать-локально-в-openwrt-sdk)
-   - [Способ Г. Скопировать файлы по SSH без сборки](#способ-г-скопировать-файлы-по-ssh-без-сборки)
-4. [Использование](#использование)
-5. [Настройки](#настройки)
-6. [Обновление и удаление](#обновление-и-удаление)
-7. [Решение проблем](#решение-проблем)
-8. [Выпуск новой версии](#выпуск-новой-версии-для-сопровождающего)
-9. [Как это устроено](#как-это-устроено)
+![Client Devices in LuCI](docs/screenshot.png)
 
 ---
 
-## Возможности
+## Contents
 
-- **Одна строка на устройство.** Все IPv4- и IPv6-адреса с одним MAC собраны вместе.
-- **Состояние:** в сети / неактивно / недоступно / известное, но не в сети (есть аренда или статическая запись).
-- **Тип подключения и физический порт.** Для проводных видно порт (`lan1`…`lan4` на DSA-роутерах), для Wi-Fi — SSID, диапазон (2.4/5/6 ГГц), сигнал в дБм, скорости, время подключения и трафик.
-- **Как получен адрес:** DHCP с оставшимся временем аренды, статическая аренда или запись в `/etc/ethers`.
-- **Источники данных:** таблицы соседей IPv4/IPv6, bridge FDB, станции Wi-Fi (nl80211/hostapd), аренды dnsmasq и odhcpd (включая DHCPv6), `/etc/config/dhcp`, `/etc/ethers`.
-- **Производитель по MAC.** Наружу уходят **только первые 3 октета**, ответы кэшируются. Случайные (частные) MAC определяются локально, без запроса в интернет.
-- **Свои имена устройствам** («Телевизор в гостиной»). Хранятся на роутере в UCI.
-- **Удобный интерфейс:** сводные карточки-фильтры, поиск, фильтры по состоянию, подключению и сети, сортировка, автообновление, карточная раскладка на телефоне, русский перевод.
-
-<img src="docs/screenshot-mobile.png" width="300" alt="Вид на телефоне">
-
-## Требования
-
-- **OpenWrt 25.12** (пакеты `.apk`, менеджер `apk`) или **OpenWrt 24.10** (пакеты `.ipk`, менеджер `opkg`). Каждый релиз содержит пакеты для обеих версий.
-- Установленный LuCI.
-- Зависимости (`apk` поставит их сам): `ucode`, `ucode-mod-fs`, `ucode-mod-uci`, `ucode-mod-ubus`, `ucode-mod-rtnl`, `ucode-mod-nl80211`, `rpcd`, `rpcd-mod-ucode`, `luci-base`.
-
-Пакеты не зависят от архитектуры (`noarch`): одни и те же файлы подходят для любого роутера.
+1. [Features](#features)
+2. [Requirements](#requirements)
+3. [Installation](#installation)
+   - [One-command installation](#one-command-installation)
+   - [A. Install packages from GitHub Releases](#a-install-packages-from-github-releases)
+   - [B. Build with GitHub Actions in your fork](#b-build-with-github-actions-in-your-fork)
+   - [C. Build locally with the OpenWrt SDK](#c-build-locally-with-the-openwrt-sdk)
+   - [D. Copy files over SSH without building packages](#d-copy-files-over-ssh-without-building-packages)
+4. [Usage](#usage)
+5. [Configuration](#configuration)
+6. [Updates and removal](#updates-and-removal)
+7. [Troubleshooting](#troubleshooting)
+8. [Publishing a release](#publishing-a-release)
+9. [How it works](#how-it-works)
 
 ---
 
-## Установка
+## Features
 
-### Автоматическая установка (одна команда)
+- **One row per MAC address.** See all IPv4 and IPv6 addresses for a device together.
+- **Device status.** Distinguish online, idle, and unreachable clients from offline devices known through a lease or static entry.
+- **Connection details.** See the physical port for wired clients (`lan1` through `lan4` on DSA routers). For Wi-Fi clients, see the SSID, band, signal strength in dBm, link rates, connection time, and traffic counters.
+- **Address assignment.** Check the remaining DHCP lease time, static leases, and entries in `/etc/ethers`.
+- **Data sources.** The router combines IPv4 and IPv6 neighbor tables, the bridge forwarding database (FDB), Wi-Fi stations (nl80211/hostapd), dnsmasq and odhcpd leases (including DHCPv6), `/etc/config/dhcp`, and `/etc/ethers`.
+- **Vendor lookup.** Only the first three octets of a MAC address leave the router. Results are cached. The router identifies private MAC addresses locally without sending a lookup request.
+- **Custom names.** Give a device a name such as “Living room TV” and store it on the router in UCI.
+- **LuCI interface.** Use summary cards, search, filters, sorting, and automatic refresh. The table switches to cards on small screens. A Russian translation is available.
 
-Самый простой способ — одна команда прямо на роутере (по SSH под root). Скрипт сам определит, какой менеджер пакетов у вашей версии OpenWrt (`apk` для 25.12, `opkg` для 24.10), скачает свежие пакеты из последнего [релиза](https://github.com/TidePODS4/client-devices/releases) и установит их:
+<img src="docs/screenshot-mobile.png" width="300" alt="Client Devices on a phone">
+
+## Requirements
+
+- **OpenWrt 25.12** (`.apk` packages, `apk`) or **OpenWrt 24.10** (`.ipk` packages, `opkg`). Releases include packages for both versions.
+- LuCI for the web interface.
+- Dependencies: `ucode`, `ucode-mod-fs`, `ucode-mod-uci`, `ucode-mod-ubus`, `ucode-mod-rtnl`, `ucode-mod-nl80211`, `rpcd`, `rpcd-mod-ucode`, and `luci-base`. The package manager installs these automatically.
+
+The packages are architecture-independent (`noarch`). Choose the format for your OpenWrt version, not your router’s CPU.
+
+---
+
+## Installation
+
+### One-command installation
+
+Connect to the router over SSH as root and run the following command. The installer detects `apk` or `opkg` and installs the packages from the [latest release](https://github.com/TidePODS4/client-devices/releases).
 
 ```sh
 wget -qO- https://raw.githubusercontent.com/TidePODS4/client-devices/main/install.sh | sh
 ```
 
-Нюансы:
+Before you install:
 
-- Нужен доступ роутера в интернет к `raw.githubusercontent.com` и `api.github.com` (и `ca-bundle`, если ещё не стоит: `apk add ca-bundle` или `opkg install ca-bundle`).
-- Если GitHub с роутера не качается, скачайте `install.sh` на компьютер и скопируйте на роутер: `scp -O install.sh root@192.168.1.1:/tmp/`, затем `ssh root@192.168.1.1 'sh /tmp/install.sh'`.
-- Установить конкретную версию: `sh install.sh v1.1.0` (или `sh -s -- v1.1.0` при установке через пайп).
-- Удалить всё: `sh install.sh --uninstall`.
-- начиная с релиза v1.2.0, установщик и обновлятор требуют файл `SHA256SUMS.txt` в релизе и сверяют с ним SHA256-суммы скачанных пакетов: при отсутствии файла или несовпадении установка отменяется. Для старых релизов (без этого файла) проверка пропускается с предупреждением. Суммы из того же релиза подтверждают целостность, но не заменяют цифровую подпись.
-- релиз считается годным к установке, только если в нём есть оба ключевых пакета — `client-devices` и `luci-app-client-devices` (русская локализация необязательна); неполный релиз отклоняется.
+- The router needs HTTPS access to `raw.githubusercontent.com`, `api.github.com`, and GitHub release downloads. If needed, install `ca-bundle` with `apk add ca-bundle` or `opkg install ca-bundle`.
+- If the router cannot fetch the script, download `install.sh` on your computer. Run `scp -O install.sh root@192.168.1.1:/tmp/`, then `ssh root@192.168.1.1 'sh /tmp/install.sh'`. If the router cannot reach GitHub at all, use [method A](#a-install-packages-from-github-releases).
+- To install a specific version, run `sh install.sh v1.1.0` or replace `sh` in the pipeline above with `sh -s -- v1.1.0`.
+- To remove the packages, configuration, and vendor cache, run `sh install.sh --uninstall`.
+- Starting with v1.2.0, the installer and updater require `SHA256SUMS.txt`. They stop if the file is missing or a package fails verification. For older releases without checksums, they issue a warning and continue. Checksums from the same release verify file integrity but do not replace a digital signature.
+- Both `client-devices` and `luci-app-client-devices` must be present in the release. The Russian translation is optional.
 
-Дальше — ручные способы, если автоматическая установка не подошла.
+If you prefer to install manually, choose one of the methods below.
 
-### Способ А. Готовые пакеты из Releases
+### A. Install packages from GitHub Releases
 
-Какую версию OpenWrt вы используете, видно в LuCI на странице **Статус → Обзор** или по команде `cat /etc/openwrt_release`.
+Check your OpenWrt version under **Status → Overview** in LuCI or run `cat /etc/openwrt_release`.
 
-**Какие пакеты нужны:**
+**Which packages do I need?**
 
-| Пакет | Что это | Нужен? |
+| Package | Purpose | Required for |
 |---|---|---|
-| `client-devices` | сбор данных, команда `list-clients`, ubus-объект | всегда |
-| `luci-app-client-devices` | страница в LuCI | для веб-интерфейса |
-| `luci-i18n-client-devices-ru` | русский перевод страницы | для интерфейса на русском |
+| `client-devices` | Data collection, `list-clients`, and the ubus object | All installations |
+| `luci-app-client-devices` | LuCI page | Web interface |
+| `luci-i18n-client-devices-ru` | Russian translation | Russian web interface |
 
-Ставьте их **одной командой**: пакета `client-devices` нет в официальном репозитории OpenWrt, поэтому по отдельности менеджер пакетов не найдёт зависимость. Остальные зависимости он скачает сам.
+Install the packages **in one command** so the package manager can resolve the local `client-devices` dependency. It downloads the remaining dependencies from the OpenWrt repositories. The examples below include the Russian translation. If you skip it, omit its filename from the install command.
 
-#### OpenWrt 25.12 — файлы `.apk`
+#### OpenWrt 25.12 (`.apk`)
 
-1. Скачайте из последнего [релиза](https://github.com/TidePODS4/client-devices/releases) три файла `.apk`.
-2. Скопируйте их на роутер (ключ `-O` нужен, потому что на OpenWrt обычно нет SFTP):
+1. Download the `.apk` files from the [latest release](https://github.com/TidePODS4/client-devices/releases).
+2. Copy them to the router. The `-O` flag uses the legacy SCP protocol because OpenWrt typically has no SFTP server.
    ```sh
    scp -O *client-devices*.apk root@192.168.1.1:/tmp/
    ```
-3. Установите:
+3. Connect to the router and install the packages:
    ```sh
    ssh root@192.168.1.1
    apk update
    apk add --allow-untrusted /tmp/client-devices-*.apk /tmp/luci-app-client-devices-*.apk /tmp/luci-i18n-client-devices-ru-*.apk
    ```
-   `--allow-untrusted` обязателен: пакеты подписаны ключом сборочного SDK, а не ключом OpenWrt.
+   Use `--allow-untrusted` because the SDK signs these packages with its own key, not an official OpenWrt key.
 
-#### OpenWrt 24.10 — файлы `.ipk`
+#### OpenWrt 24.10 (`.ipk`)
 
-1. Скачайте из последнего [релиза](https://github.com/TidePODS4/client-devices/releases) три файла `.ipk`.
-2. Скопируйте их на роутер:
+1. Download the `.ipk` files from the [latest release](https://github.com/TidePODS4/client-devices/releases).
+2. Copy them to the router:
    ```sh
    scp -O *client-devices*.ipk root@192.168.1.1:/tmp/
    ```
-3. Установите:
+3. Connect to the router and install the packages:
    ```sh
    ssh root@192.168.1.1
    opkg update
    opkg install /tmp/client-devices_*.ipk /tmp/luci-app-client-devices_*.ipk /tmp/luci-i18n-client-devices-ru_*.ipk
    ```
 
-После установки обновите страницу LuCI (Ctrl+F5) и откройте **Статус → Клиентские устройства**.
+Reload LuCI (Ctrl+F5) and open **Status → Client Devices**.
 
-> Если в Releases пусто, значит релиз ещё не выпускался. Тогда скачайте последнюю сборку во вкладке
-> [Actions](https://github.com/TidePODS4/client-devices/actions): откройте последний успешный запуск
-> **Build packages**, внизу в разделе **Artifacts** будут архивы `client-devices-apk-openwrt-25.12`
-> и `client-devices-ipk-openwrt-24.10`. Для скачивания нужно войти в GitHub.
+> If no release is available, open [Actions](https://github.com/TidePODS4/client-devices/actions) and select the most recent successful **Build packages** run.
+> Under **Artifacts**, download `client-devices-apk-openwrt-25.12` or `client-devices-ipk-openwrt-24.10`.
+> Sign in to GitHub to download the archive, then extract the packages before installing them.
 
-### Способ Б. Собрать через GitHub Actions в своём форке
+### B. Build with GitHub Actions in your fork
 
-1. Нажмите **Fork** вверху этой страницы.
-2. В форке откройте **Actions** и включите workflows, если GitHub попросит.
-3. Выберите **Build packages → Run workflow**.
-4. Через 5–15 минут скачайте нужный артефакт (`client-devices-apk-openwrt-25.12` или `client-devices-ipk-openwrt-24.10`) и установите пакеты, как в способе А.
+1. Click **Fork** at the top of the repository page.
+2. In your fork, open **Actions** and enable workflows if prompted.
+3. Select **Build packages → Run workflow**.
+4. Once the build finishes (typically 5–15 minutes), download `client-devices-apk-openwrt-25.12` or `client-devices-ipk-openwrt-24.10`. Follow [method A](#a-install-packages-from-github-releases) to install the packages.
 
-### Способ В. Собрать локально в OpenWrt SDK
+### C. Build locally with the OpenWrt SDK
 
-Нужен Linux (подойдёт и WSL2 в Windows).
+Use Linux or WSL2 on Windows.
 
-1. Поставьте зависимости (Ubuntu/Debian):
+1. Install the build dependencies (Ubuntu/Debian):
    ```sh
    sudo apt update
    sudo apt install build-essential clang flex bison g++ gawk gettext git \
      libncurses-dev libssl-dev python3-setuptools rsync swig unzip zlib1g-dev file wget zstd
    ```
-2. Скачайте SDK. Откройте `https://downloads.openwrt.org/releases/`, выберите последнюю версию 25.12.x → `targets/x86/64/` и скачайте файл `openwrt-sdk-*.tar.zst`.
-   Платформа SDK не важна, пакеты получатся `noarch`.
+2. Open the [OpenWrt release directory](https://downloads.openwrt.org/releases/), select a 25.12.x release, and go to `targets/x86/64/`. Download `openwrt-sdk-*.tar.zst`.
+   The SDK target does not need to match your router because these packages are architecture-independent.
    ```sh
    tar --zstd -xf openwrt-sdk-*.tar.zst
    cd openwrt-sdk-*/
    ```
-3. Подключите этот репозиторий как feed и соберите:
+3. Add this repository as a feed and build both packages:
    ```sh
    git clone https://github.com/TidePODS4/client-devices.git ../client-devices
    echo "src-link clientdevices $(realpath ../client-devices)" >> feeds.conf.default
@@ -154,19 +155,19 @@ wget -qO- https://raw.githubusercontent.com/TidePODS4/client-devices/main/instal
    make defconfig
    make package/client-devices/compile package/luci-app-client-devices/compile V=s
    ```
-4. Найдите готовые пакеты:
+4. Locate the built packages:
    ```sh
    find bin/packages -name '*client-devices*.apk' -o -name '*client-devices*.ipk'
    ```
-   Если пакета `luci-i18n-client-devices-ru` нет, запустите `make menuconfig`, отметьте его в разделе **LuCI** и повторите сборку `luci-app-client-devices`.
-5. Установите, как в способе А.
+   If `luci-i18n-client-devices-ru` is missing, run `make menuconfig`, select it under **LuCI**, and rebuild `luci-app-client-devices`.
+5. Install the packages using [method A](#a-install-packages-from-github-releases).
 
-> **OpenWrt 24.10:** выполните те же шаги с SDK из `releases/24.10.x/targets/x86/64/`
-> (файл `openwrt-sdk-*.tar.zst` или `.tar.xz`, распаковка `tar -xf`) — получатся `.ipk`.
+> **OpenWrt 24.10:** Follow the same steps with the SDK from `releases/24.10.x/targets/x86/64/`.
+> Extract the `openwrt-sdk-*.tar.zst` or `.tar.xz` archive with `tar -xf`. The build produces `.ipk` files.
 
-### Способ Г. Скопировать файлы по SSH без сборки
+### D. Copy files over SSH without building packages
 
-Быстрый вариант для проверки. Работает и на 24.10, и на 25.12. Интерфейс будет на английском, потому что перевод компилируется только при сборке пакета.
+For a quick test on either 24.10 or 25.12, run the following commands on your computer. The interface will be in English because translations are compiled during the package build.
 
 ```sh
 git clone https://github.com/TidePODS4/client-devices.git
@@ -174,87 +175,87 @@ cd client-devices
 ./scripts/install-to-router.sh root@192.168.1.1
 ```
 
-Скрипт копирует файлы, доустанавливает недостающие модули ucode и перезапускает rpcd.
+The script copies the files, installs any missing ucode modules, and restarts rpcd.
 
 ---
 
-## Использование
+## Usage
 
-### В браузере
+### In LuCI
 
-**LuCI → Статус → Клиентские устройства**
+Open **Status → Client Devices**.
 
-- **Карточки сверху** (подключено, активны сейчас, Wi-Fi, проводные, известные не в сети, недоступные) работают как фильтры. Нажмите на карточку, чтобы показать только эти устройства.
-- **Поиск** ищет по имени, IP, MAC (с двоеточиями и без), производителю, SSID и порту. Несколько слов работают как «И».
-- **Фильтры:** состояние, тип подключения, сеть (`lan`, `guest`, `iot`, `wan`…), имя сети Wi-Fi (SSID) и диапазон. Галочка **IPv6** показывает IPv6-адреса.
-- **Wi-Fi:** выберите SSID, диапазон (2,4 или 5 ГГц) или оба сразу. Например, если у двух диапазонов одно имя сети, выберите это имя и 5 ГГц, чтобы увидеть только клиентов этой сети на 5 ГГц. Для сброса выберите «Все сети Wi-Fi» и «Все диапазоны».
-- **Сортировка:** нажмите на заголовок столбца, повторное нажатие меняет направление.
-- **Автообновление:** выкл. / 5 / 10 / 30 / 60 секунд.
-- **Подробности:** нажмите на строку, откроется всё, что известно об устройстве. Там же задаётся **понятное имя** (кнопка ✎ сразу открывает это поле).
-- **Версия** пакета показана рядом с заголовком страницы (например, `v1.2.0`).
-- **Кнопка «Проверить обновления»** (при панели фильтров) сравнивает установленную версию с последним релизом на GitHub. Если есть новее — предложит установить; установка идёт в фоне (кнопка показывает фазы: «Скачиваю…» → «Устанавливаю…» → «Перезагружаю…»). Нужен доступ роутера к `api.github.com` и `github.com`.
+- **Summary cards:** Click a card to show connected, online, Wi-Fi, wired, offline, or unreachable devices.
+- **Search:** Enter a name, IP address, MAC address (with or without colons), vendor, SSID, or port. If you enter several words, each must match.
+- **Filters:** Narrow the list by status, connection type, network (`lan`, `guest`, `iot`, `wan`, etc.), SSID, or band. Select **IPv6** to display IPv6 addresses.
+- **Wi-Fi:** Select a network name, a band (2.4 or 5 GHz), or both. If two bands share an SSID, select that SSID and **5 GHz** to see only its 5 GHz clients. Choose **All Wi-Fi networks** and **All bands** to clear both filters.
+- **Sorting:** Click a column heading to sort. Click again to reverse the order.
+- **Auto refresh:** Turn it off or refresh every 5, 10, 30, or 60 seconds.
+- **Device details:** Click a row to see the full record and assign a friendly name. Click ✎ to edit the name directly.
+- **Version:** The installed package version appears next to the page title (for example, `v1.2.0`).
+- **Check for updates:** Click this button in the filter bar to compare the installed version with the latest GitHub release. If an update is available, you can install it in the background. The page shows progress as it downloads, installs, and reloads. The router needs access to `api.github.com` and `github.com`.
 
-Выбранные фильтры запоминаются в браузере.
+Your browser remembers the selected filters.
 
-### В терминале
+### In a terminal
 
 ```sh
-list-clients              # таблица: IP, MAC, производитель, имя, интерфейс/SSID, тип, способ, состояние
-list-clients -a           # плюс известные, но отсутствующие устройства и неразрешённые соседи
-list-clients -s online    # только в состоянии online | idle | failed | offline
-list-clients -i guest     # только сеть guest
-list-clients -6           # с IPv6-адресами
-list-clients -n           # не обращаться к онлайн-базе производителей
-list-clients -j           # JSON для скриптов
-list-clients -h           # справка
+list-clients              # IP, MAC, vendor, name, interface/SSID, connection, address method, status
+list-clients -a           # Include offline devices and unresolved neighbors
+list-clients -s online    # Filter by status: online | idle | failed | offline
+list-clients -i guest     # Show only devices on the guest network
+list-clients -6           # Include IPv6 addresses
+list-clients -n           # Skip online vendor lookups
+list-clients -j           # Output JSON for scripts
+list-clients -h           # Show help
 ```
 
-### Через ubus (для скриптов и других программ)
+### Using ubus from scripts and applications
 
 ```sh
 ubus call client-devices list
-ubus call client-devices set_alias '{"mac":"aa:bb:cc:dd:ee:ff","name":"Телевизор"}'
-ubus call client-devices set_alias '{"mac":"aa:bb:cc:dd:ee:ff","name":""}'    # удалить имя
-ubus call client-devices lookup_vendors '{"macs":["aa:bb:cc:dd:ee:ff"]}'      # фоновый поиск производителей
-ubus call client-devices version                                              # установленная версия
-ubus call client-devices check_update                                         # фоновая проверка обновлений
-ubus call client-devices update_status                                        # статус/результат проверки
-ubus call client-devices apply_update                                         # фоновая установка обновления
+ubus call client-devices set_alias '{"mac":"aa:bb:cc:dd:ee:ff","name":"TV"}'
+ubus call client-devices set_alias '{"mac":"aa:bb:cc:dd:ee:ff","name":""}'    # Remove the alias
+ubus call client-devices lookup_vendors '{"macs":["aa:bb:cc:dd:ee:ff"]}'      # Look up vendors in the background
+ubus call client-devices version                                              # Show the installed version
+ubus call client-devices check_update                                         # Start an update check
+ubus call client-devices update_status                                        # Read progress or results
+ubus call client-devices apply_update                                         # Install the update in the background
 ```
 
 ---
 
-## Настройки
+## Configuration
 
-Файл `/etc/config/client-devices`:
+Edit `/etc/config/client-devices`:
 
 ```
 config settings 'settings'
-	option vendor_lookup '1'                        # 0 — не обращаться в интернет за производителями
+	option vendor_lookup '1'                        # Set to 0 to disable online vendor lookups
 	option vendor_cache '/etc/client-devices/vendors.db'
-	option api_key ''                               # ключ maclookup.app для повышенных лимитов (необязательно)
+	option api_key ''                               # Optional maclookup.app key for higher rate limits
 
 config alias
 	option mac 'aa:bb:cc:dd:ee:ff'
-	option name 'Телевизор в гостиной'
+	option name 'Living room TV'
 ```
 
-Изменить можно из терминала:
+To disable online lookups from the command line:
 
 ```sh
 uci set client-devices.settings.vendor_lookup='0'
 uci commit client-devices
 ```
 
-**Производители.** Неизвестные OUI запрашиваются у `api.maclookup.app`. Отправляются только первые три октета MAC. Ответы сохраняются в `/etc/client-devices/vendors.db`; файл переживает sysupgrade. В него можно вручную дописывать строки `AA:BB:CC=Vendor` и работать вообще без интернета. Кэш `/etc/mac-vendors.db` от исходного скрипта тоже читается.
+**Vendor lookup.** For an unknown vendor, the router sends only the first three octets of the MAC address (the OUI) to `api.maclookup.app`. It stores results in `/etc/client-devices/vendors.db`, which survives `sysupgrade`. For offline use, add entries in the form `AA:BB:CC=Vendor`. The router also reads `/etc/mac-vendors.db` from the original script.
 
 ---
 
-## Обновление и удаление
+## Updates and removal
 
-Самый простой способ обновления — кнопка **«Проверить обновления»** на странице в LuCI (или `ubus call client-devices apply_update`). Роутер сам скачает новый релиз с GitHub и установит его.
+Click **Check for updates** in LuCI and accept the update, or run `ubus call client-devices apply_update`. The router downloads the new release from GitHub and installs it.
 
-Ручное обновление — скопируйте новые файлы в `/tmp` и выполните ту же команду, что и при установке:
+To update manually, copy the new packages to `/tmp` and run the command for your OpenWrt version:
 
 ```sh
 # 25.12
@@ -263,95 +264,95 @@ apk add --allow-untrusted /tmp/client-devices-*.apk /tmp/luci-app-client-devices
 opkg install /tmp/client-devices_*.ipk /tmp/luci-app-client-devices_*.ipk /tmp/luci-i18n-client-devices-ru_*.ipk
 ```
 
-Удаление:
+To remove the packages, run the command for your version. Omit the translation package if you did not install it.
 
 ```sh
 apk del luci-i18n-client-devices-ru luci-app-client-devices client-devices    # 25.12
 opkg remove luci-i18n-client-devices-ru luci-app-client-devices client-devices # 24.10
 ```
 
-Конфиг `/etc/config/client-devices` и кэш производителей после удаления остаются. Удалите их вручную, если они не нужны.
+Manual removal may leave `/etc/config/client-devices` and the vendor cache on the router. Delete them if you no longer need them. To remove both the packages and their data, use `sh install.sh --uninstall`.
 
 ---
 
-## Решение проблем
+## Troubleshooting
 
-**Пункта меню нет.** Очистите кэш LuCI и перезайдите:
+**The menu entry is missing.** Clear the LuCI cache, restart rpcd, and sign in again:
 
 ```sh
 rm -f /tmp/luci-indexcache* /tmp/luci-modulecache/*
 /etc/init.d/rpcd restart
 ```
 
-**«Не удалось загрузить список устройств» / «Object not found».** rpcd не подхватил плагин. Проверьте:
+**The device list fails to load or you see “Object not found”.** Check whether rpcd loaded the plugin:
 
 ```sh
 /etc/init.d/rpcd restart
-ubus list client-devices          # должен вывести: client-devices
-ubus call client-devices list     # должен вернуть JSON
+ubus list client-devices          # Expected output: client-devices
+ubus call client-devices list     # Should return JSON
 ```
 
-Если `ubus call` пишет ошибку, запустите `list-clients -j`: так ошибка ucode будет видна полностью.
+If `ubus call` fails, run `list-clients -j` to see the full ucode error.
 
-**Нет данных о Wi-Fi (сигнал, скорость).** Проверьте, установлен ли `ucode-mod-nl80211`: `apk add ucode-mod-nl80211`.
+**Wi-Fi signal or link rates are missing.** Install `ucode-mod-nl80211` with `apk add ucode-mod-nl80211` or `opkg install ucode-mod-nl80211`.
 
-**Не определяются производители.** Нужен доступ роутера в интернет по HTTPS (`uclient-fetch` и `ca-bundle`). Проверьте командой:
+**Vendor names are missing.** Check that the router has HTTPS access and that `uclient-fetch` and `ca-bundle` are installed. Test the lookup with:
 
 ```sh
 uclient-fetch -q -O - https://api.maclookup.app/v2/macs/F0F61C
 ```
 
-У бесплатного API есть лимит запросов: остальные производители подтянутся при следующих обновлениях страницы.
+The free API limits the number of requests. More vendor names may appear on subsequent refreshes.
 
-**`apk add` ругается на подпись.** Добавьте `--allow-untrusted` (см. способ А).
+**`apk add` reports a signature error.** If you trust the release, use `--allow-untrusted` as shown in [method A](#a-install-packages-from-github-releases).
 
-**`opkg` пишет «cannot find dependency client-devices».** Устанавливайте все `.ipk` одной командой, как в способе А.
+**`opkg` reports “cannot find dependency client-devices”.** Install all the `.ipk` files in a single command as shown in [method A](#a-install-packages-from-github-releases).
 
 ---
 
-## Выпуск новой версии (для сопровождающего)
+## Publishing a release
 
-1. Увеличьте `PKG_VERSION` (или `PKG_RELEASE`) в `client-devices/Makefile` и `luci-app-client-devices/Makefile`.
-2. Сделайте коммит и поставьте тег:
+1. Increment `PKG_VERSION` or `PKG_RELEASE` in both `client-devices/Makefile` and `luci-app-client-devices/Makefile`.
+2. Commit and tag the release. Replace `1.1.1` with your version:
    ```sh
    git commit -am "Release 1.1.1"
    git tag -a v1.1.1 -m "client-devices 1.1.1"
    git push && git push origin v1.1.1
    ```
-3. Workflow **Build packages** соберёт пакеты для 25.12 (`.apk`) и 24.10 (`.ipk`) и сам создаст GitHub Release со всеми файлами.
+3. The **Build packages** workflow builds `.apk` packages for 25.12 and `.ipk` packages for 24.10, then publishes them with `SHA256SUMS.txt` in a GitHub release.
 
-Версии SDK закреплены в `.github/workflows/build.yml` (`x86_64-25.12.7`, `x86_64-24.10.8`). Когда выйдут новые точечные версии, их можно поменять — список тегов: https://hub.docker.com/r/openwrt/sdk/tags. Для пакетов без бинарного кода это не обязательно.
+The SDK versions are pinned in `.github/workflows/build.yml` (`x86_64-25.12.7` and `x86_64-24.10.8`). See the [OpenWrt SDK tags](https://hub.docker.com/r/openwrt/sdk/tags) to select a newer patch release. These architecture-independent packages do not require a new SDK for every patch release.
 
-Каждый push в `main` и каждый pull request тоже собираются. Результат лежит в Artifacts соответствующего запуска.
+Pushes to `main` and pull requests also trigger builds. Download the packages from **Artifacts** on the workflow run page.
 
 ---
 
-## Как это устроено
+## How it works
 
 ```
-install.sh                            автоустановка одной командой на роутере
-client-devices/                      бэкенд (пакет client-devices)
+install.sh                           One-command installer for the router
+client-devices/                      Backend package
   Makefile
-  files/clientdevices.uc             → /usr/share/ucode/clientdevices.uc        сбор данных
-  files/client-devices.rpcd.uc       → /usr/share/rpcd/ucode/client-devices.uc  ubus-объект client-devices
+  files/clientdevices.uc             → /usr/share/ucode/clientdevices.uc        Data collection
+  files/client-devices.rpcd.uc       → /usr/share/rpcd/ucode/client-devices.uc  client-devices ubus object
   files/list-clients                 → /usr/bin/list-clients                    CLI
-  files/update.sh                    → /usr/lib/client-devices/update.sh        проверка/установка обновлений
+  files/update.sh                    → /usr/lib/client-devices/update.sh        Update checks and installation
   files/client-devices.config        → /etc/config/client-devices
-  (при установке пишется)            → /usr/lib/client-devices/version          установленная версия
-luci-app-client-devices/             страница LuCI (пакет luci-app-client-devices)
+  (generated at install time)        → /usr/lib/client-devices/version          Installed version
+luci-app-client-devices/             LuCI package
   htdocs/.../view/client-devices/overview.js
-  root/usr/share/luci/menu.d/…       пункт меню
-  root/usr/share/rpcd/acl.d/…        права доступа
-  po/ru/client-devices.po            русский перевод
-scripts/install-to-router.sh         установка по SSH без сборки
-.github/workflows/build.yml          сборка .apk (25.12) и .ipk (24.10), выпуск релизов
+  root/usr/share/luci/menu.d/…       Menu entry
+  root/usr/share/rpcd/acl.d/…        Access controls
+  po/ru/client-devices.po            Russian translation
+scripts/install-to-router.sh         SSH installation without a package build
+.github/workflows/build.yml          Package builds and GitHub releases
 ```
 
-- Плагин работает внутри rpcd, а rpcd однопоточный. Поэтому плагин не обращается к объектам самого rpcd (`iwinfo`, `luci-rpc`): данные Wi-Fi берутся из nl80211, hostapd и netifd.
-- Поиск производителей в интернете не блокирует rpcd: он идёт в фоновом процессе `list-clients --resolve-vendors`.
-- Проверка и установка обновлений тоже фоновые: rpcd запускает `/usr/lib/client-devices/update.sh`, а страница опрашивает `update_status`. Статус лежит в `/var/run/client-devices-update/status.json`, подробности — в `/var/run/client-devices-update/update.log`. Каждый запрос получает идентификатор задания (job id), поэтому страница никогда не примет результат чужого или устаревшего запуска.
-- Соседи читаются через netlink (`ucode-mod-rtnl`). Если он недоступен, используется `ip neigh`, затем `/proc/net/arp`.
+- The plugin runs inside rpcd, which is single-threaded. To avoid calling back into rpcd objects such as `iwinfo` and `luci-rpc`, it reads Wi-Fi data from nl80211, hostapd, and netifd.
+- Online vendor lookups run in a separate `list-clients --resolve-vendors` process so they do not block rpcd.
+- For update checks and installation, rpcd starts `/usr/lib/client-devices/update.sh` in the background. LuCI polls `update_status` and uses a job ID to match results to the current request. The script writes status to `/var/run/client-devices-update/status.json` and logs to `/var/run/client-devices-update/update.log`.
+- The plugin reads neighbors via netlink (`ucode-mod-rtnl`). If that fails, it tries `ip neigh` and then `/proc/net/arp`.
 
-## Лицензия
+## License
 
-MIT, см. [LICENSE](LICENSE).
+[MIT](LICENSE).
